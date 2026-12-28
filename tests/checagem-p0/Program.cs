@@ -96,6 +96,12 @@ class Program
         Console.WriteLine("\n== etapa 1: a sessao e imutavel e unica ==");
         var s1 = new Sessao("u-1", "ATENDENTE", "loja-a", "rede-1");
         var s2 = new Sessao("u-1", "ATENDENTE", "loja-a", "rede-1");
+        Checa("atendente nao administra a loja", !s1.PodeGerirLoja && !s1.EhDono);
+        Checa("perfil desconhecido nao ganha acesso de gerente", !new Sessao("u", "OUTRO", "a", "t").PodeGerirLoja);
+        var gerente = new Sessao("u", "GERENTE", "a", "t");
+        Checa("gerente administra sua loja sem painel do dono", gerente.PodeGerirLoja && !gerente.EhDono);
+        var dono = new Sessao("u", "DONO", "a", "t");
+        Checa("dono tem painel e gestao", dono.PodeGerirLoja && dono.EhDono);
         Checa("cada sessao tem geracao propria", s1.Geracao != s2.Geracao,
               "duas sessoes com a mesma geracao: resposta atrasada de uma passaria pela outra");
         Checa("geracao nao vem vazia", !string.IsNullOrWhiteSpace(s1.Geracao));

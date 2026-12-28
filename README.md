@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.20`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.20/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.21`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.21/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -67,6 +67,14 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 ## Estrutura do banco
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
+
+## Atualização de estoque e monitoramento na versão 1.1.21
+
+Em instalações na 1.1.19 ou 1.1.20, atualize a função `informar_caixa` de [monitor-caixas.sql](docs/monitor-caixas.sql) e aplique [reposicao-caixas.sql](docs/reposicao-caixas.sql) antes de publicar o cliente. Aplique a migração nova por último. As funções homônimas nos scripts históricos representam versões anteriores. Não execute o arquivo de referência `supabase_rpcs.sql` inteiro, pois ele contém um protocolo de estoque futuro.
+
+O botão **Somar** grava o acréscimo e o total na mesma transação. O cliente 1.1.21 aplica o acréscimo uma vez sobre o saldo local, inclusive depois de uma venda offline. A carga inicial, a troca de loja e o primeiro download de um produto já incluem as reposições no saldo da nuvem. **Definir** continua representando uma contagem absoluta. Ajustes anteriores à migração não têm acréscimo registrado e mantêm a interpretação antiga.
+
+Uma confirmação de venda não comprova a publicação do saldo. O SQLite mantém a pendência de estoque até o servidor confirmar o envio ou uma leitura comprovar a igualdade. Se a troca de loja for recusada, entre na loja de origem e sincronize com internet. Preserve o banco local.
 
 ## Monitoramento dos caixas a partir da versão 1.1.19
 

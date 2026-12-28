@@ -40,6 +40,7 @@ namespace PdvPadaria.Services
             _dbConnection = dbConnection;
             // Espera até 5s por locks (concorrência com a conexão de vendas) em vez de falhar na hora.
             _dbConnection.BusyTimeout = TimeSpan.FromSeconds(5);
+            _dbConnection.Execute("CREATE TABLE IF NOT EXISTS SaldoPendente (StoreId TEXT PRIMARY KEY NOT NULL, Revisao TEXT NOT NULL)");
 
             CarregarConfiguracao();
         }
@@ -186,6 +187,8 @@ namespace PdvPadaria.Services
                                 grupo.Select(v => v.Id), agora, storeId, grupo.Key);
                         ConfirmarIds("UPDATE StockMovement SET IsSynced = 1, SyncedAt = ? " +
                             "WHERE StoreId = ? AND IsSynced = 0", movimentos.Select(m => m.Id), agora, storeId);
+                        // push_vendas confirma o histórico. O saldo ainda depende de push_estoque.
+                        MarcarSaldoPendente(storeId);
                     }));
                 }
 
@@ -295,6 +298,13 @@ namespace PdvPadaria.Services
 
         private Dictionary<string, StoreProductDto>? _estoqueLido;
 
+        private string MarcarSaldoPendente(string storeId)
+        {
+            string revisao = Guid.NewGuid().ToString("N");
+            _dbConnection.Execute("INSERT OR REPLACE INTO SaldoPendente (StoreId, Revisao) VALUES (?, ?)", storeId, revisao);
+            return revisao;
+        }
+
         /// <summary>
         /// Publica a foto absoluta do estoque local na RPC legada push_estoque.
         /// A loja e derivada do token no servidor; o storeId serve apenas para impedir
@@ -323,45 +333,54 @@ namespace PdvPadaria.Services
 
             try
             {
-                Sessao.GarantirAtiva();
-                var products = _dbConnection.Table<Product>()
-                    .Where(p => p.TenantId == tenantId)
-                    .ToList();
-                // Um produto inativo pode sobreviver só no histórico local. A RPC não aceita esse ID.
-                if (Sessao.CadastrosAplicados?.Products is List<Product> catalogo)
+                List<Product> products = null!;
+                List<Product> alterados = null!;
+                string? revisao = null;
+                // A revisão precisa corresponder exatamente aos saldos lidos, mesmo com outra venda em curso.
+                Sessao.ExecutarSeAtiva(() => _dbConnection.RunInTransaction(() =>
                 {
-                    var ids = new HashSet<string>(catalogo.Select(p => p.Id));
-                    products.RemoveAll(p => !p.Active && !ids.Contains(p.Id));
-                }
-                if (products.Count == 0) return true;
+                    products = _dbConnection.Table<Product>().Where(p => p.TenantId == tenantId).ToList();
+                    // Um produto inativo pode sobreviver só no histórico local. A RPC não aceita esse ID.
+                    if (Sessao.CadastrosAplicados?.Products is List<Product> catalogo)
+                    {
+                        var ids = new HashSet<string>(catalogo.Select(p => p.Id));
+                        products.RemoveAll(p => !p.Active && !ids.Contains(p.Id));
+                    }
 
-                // Um caixa ocioso não deve desfazer uma atualização de outro terminal desta loja.
-                var anteriores = Sessao.SaldosConfirmados;
-                if (anteriores != null && _estoqueLido != null && products.Any(p =>
-                    anteriores.TryGetValue(p.Id, out var confirmado) && confirmado == p.LocalStockQuantity &&
-                    _estoqueLido.TryGetValue(p.Id, out var remoto) && remoto.Quantity != confirmado))
+                    // Um caixa ocioso não deve desfazer uma atualização de outro terminal desta loja.
+                    var anteriores = Sessao.SaldosConfirmados;
+                    if (anteriores != null && _estoqueLido != null && products.Any(p =>
+                        anteriores.TryGetValue(p.Id, out var confirmado) && confirmado == p.LocalStockQuantity &&
+                        _estoqueLido.TryGetValue(p.Id, out var remoto) && remoto.Quantity != confirmado))
+                        throw new InvalidOperationException("O estoque mudou em outro caixa. Confira os saldos da loja no painel antes de continuar.");
+
+                    alterados = products.Where(p => _estoqueLido == null ||
+                        !_estoqueLido.TryGetValue(p.Id, out var saldo) || saldo.Quantity != p.LocalStockQuantity).ToList();
+                    revisao = alterados.Count > 0 ? MarcarSaldoPendente(storeId)
+                        : _dbConnection.ExecuteScalar<string>("SELECT Revisao FROM SaldoPendente WHERE StoreId = ?", storeId);
+                }));
+                if (products.Count == 0 && revisao != null)
                 {
-                    LastError = "O estoque mudou em outro caixa. Confira os saldos da loja no painel antes de continuar.";
+                    LastError = "Não há produtos para conferir o saldo pendente desta loja.";
                     return false;
                 }
-
-                // A RPC legada recebe saldos absolutos. Não regravar linhas idênticas a cada minuto.
-                var snapshot = products.Where(p => _estoqueLido == null ||
-                    !_estoqueLido.TryGetValue(p.Id, out var saldo) || saldo.Quantity != p.LocalStockQuantity)
-                    .Select(p => new
-                {
-                    ProductId = p.Id,
-                    Quantity = p.LocalStockQuantity
-                }).ToList();
                 void ConfirmarSaldos() => Sessao.ExecutarSeAtiva(() => {
+                    // Uma venda posterior à leitura está na fila ou já gerou uma revisão diferente.
+                    if (revisao != null)
+                        _dbConnection.Execute(
+                            "DELETE FROM SaldoPendente WHERE StoreId = ? AND Revisao = ? " +
+                            "AND NOT EXISTS (SELECT 1 FROM Sale WHERE StoreId = ? AND IsSynced = 0) " +
+                            "AND NOT EXISTS (SELECT 1 FROM StockMovement WHERE StoreId = ? AND IsSynced = 0)",
+                            storeId, revisao, storeId, storeId);
                     Sessao.SaldosConfirmados = products.ToDictionary(p => p.Id, p => p.LocalStockQuantity);
                 });
-                if (snapshot.Count == 0)
+                if (alterados.Count == 0)
                 {
                     ConfirmarSaldos();
                     return true;
                 }
 
+                var snapshot = alterados.Select(p => new { ProductId = p.Id, Quantity = p.LocalStockQuantity }).ToList();
                 var settings = new JsonSerializerSettings
                 {
                     ContractResolver = new Newtonsoft.Json.Serialization.CamelCasePropertyNamesContractResolver()
@@ -448,6 +467,11 @@ namespace PdvPadaria.Services
                         "esta maquina em outra loja.");
                 }
 
+                if (_dbConnection.ExecuteScalar<int>(
+                    "SELECT EXISTS(SELECT 1 FROM SaldoPendente WHERE StoreId <> ?)", storeId) != 0)
+                    return (false, "O saldo de estoque da loja anterior ainda não foi confirmado. " +
+                        "Entre nessa loja com internet e sincronize antes de trocar.");
+
                 return (true, string.Empty);
             }
             catch (Exception ex)
@@ -514,7 +538,10 @@ namespace PdvPadaria.Services
 
                 if (products == null || storeProducts == null || breadConfigs == null ||
                     categories == null || cadastros.OwnerAdjustments == null ||
-                    storeProducts.Any(p => p.StoreId != storeId) || products.Any(p => p.TenantId != tenantId))
+                    storeProducts.Any(p => p.StoreId != storeId) || products.Any(p => p.TenantId != tenantId) ||
+                    categories.Any(c => c.TenantId != tenantId) || breadConfigs.Any(b => b.StoreId != storeId) ||
+                    cadastros.OwnerAdjustments.Any(a => a.QuantityAdded is double extra &&
+                        (extra < 0 || double.IsNaN(extra) || double.IsInfinity(extra) || string.IsNullOrWhiteSpace(a.Id))))
                 {
                     // So preenche se ninguem mais explicou: ObterCadastrosAsync ja pode ter
                     // posto aqui o motivo real (token vencido, por exemplo), que e acionavel.
@@ -543,6 +570,7 @@ namespace PdvPadaria.Services
                             _dbConnection.InsertOrReplace(cat);
                     }
 
+                    var saldosBaixados = new HashSet<string>();
                     foreach (var prod in products)
                     {
                         double quantidade = stockMap.TryGetValue(prod.Id, out var saldo)
@@ -553,6 +581,8 @@ namespace PdvPadaria.Services
                             quantidade += deltaPendente;
 
                         var existing = _dbConnection.Find<Product>(prod.Id);
+                        if ((semearEstoqueDaNuvem || existing == null) && saldo != null)
+                            saldosBaixados.Add(prod.Id);
                         if (existing != null)
                         {
                             _dbConnection.Execute(
@@ -577,13 +607,19 @@ namespace PdvPadaria.Services
                         }
                     }
 
-                    if (breadConfigs.Count > 0)
+                    // Uma reposição é gravada na mesma transação do saldo da nuvem.
+                    // Na primeira carga, na troca e para um produto novo ela já está no saldo.
+                    // Registrar os IDs na mesma transação impede somar de novo após uma queda.
+                    foreach (var aj in cadastros.OwnerAdjustments)
                     {
-                        _dbConnection.Execute(
-                            "DELETE FROM BreadConfig WHERE StoreId = ? AND Id <> ?",
-                            storeId, breadConfigs[0].Id);
-                        _dbConnection.InsertOrReplace(breadConfigs[0]);
+                        if (aj.QuantityAdded.HasValue && saldosBaixados.Contains(aj.ProductId))
+                            _dbConnection.Execute("INSERT OR IGNORE INTO AppliedOwnerAdjustment (Id) VALUES (?)", aj.Id);
                     }
+
+                    // Uma lista vazia confirmada pelo servidor desativa a tabela anterior desta loja.
+                    _dbConnection.Execute("DELETE FROM BreadConfig WHERE StoreId = ?", storeId);
+                    if (breadConfigs.Count > 0)
+                        _dbConnection.InsertOrReplace(breadConfigs[0]);
                 }));
 
                 if (!ApplyOwnerAdjustments(
@@ -617,6 +653,7 @@ namespace PdvPadaria.Services
                 }
                 if (ajustes.Count == 0) return true;
 
+                var repostos = new HashSet<string>();
                 Sessao.ExecutarSeAtiva(() => _dbConnection.RunInTransaction(() =>
                 {
                     foreach (var aj in ajustes)
@@ -636,29 +673,14 @@ namespace PdvPadaria.Services
                         {
                             DateTime ajusteEm = aj.CreatedAt.Kind == DateTimeKind.Utc
                                 ? aj.CreatedAt.ToLocalTime() : aj.CreatedAt;
-                            double deltaDepois = _dbConnection.Query<StockMovement>(
-                                    "SELECT * FROM StockMovement WHERE ProductId = ? AND StoreId = ? " +
-                                    "AND CreatedAt > ? AND (Reason IS NULL OR Reason <> 'AJUSTE_DONO')",
-                                    aj.ProductId, storeId, ajusteEm)
-                                .Sum(DeltaDoMovimento);
-
-                            // Vendas legadas sem movimento ainda precisam reduzir o saldo uma unica vez.
-                            double vendidoSemMovimento = _dbConnection.ExecuteScalar<double>(
-                                @"SELECT COALESCE(SUM(si.Quantity), 0)
-                                    FROM SaleItem si
-                                    JOIN Sale s ON s.Id = si.SaleId
-                                   WHERE si.ProductId = ?
-                                     AND s.StoreId = ?
-                                     AND s.PaymentStatus = 'APROVADO'
-                                     AND s.SaleDate > ?
-                                     AND NOT EXISTS (
-                                         SELECT 1 FROM StockMovement m
-                                          WHERE m.SaleId = s.Id AND m.ProductId = si.ProductId
-                                            AND m.StoreId = s.StoreId AND UPPER(m.Type) = 'SAIDA')",
-                                aj.ProductId, storeId, ajusteEm);
-
+                            // Somar preserva todas as vendas locais, inclusive anteriores ao ajuste
+                            // que ainda não tinham chegado à nuvem. Definir é uma contagem absoluta.
                             double saldoAnterior = prod.LocalStockQuantity;
-                            double saldoFinal = Math.Max(0, aj.Quantity + deltaDepois - vendidoSemMovimento);
+                            double saldoFinal = aj.QuantityAdded is double acrescimo
+                                ? saldoAnterior + acrescimo
+                                : SaldoAposContagem(aj, storeId, ajusteEm);
+                            if (double.IsInfinity(saldoFinal) || double.IsNaN(saldoFinal))
+                                throw new InvalidOperationException("Saldo inválido na reposição.");
                             if (aj.MinStock.HasValue)
                                 _dbConnection.Execute(
                                     "UPDATE Product SET LocalStockQuantity=?, MinStock=? WHERE Id=?",
@@ -670,6 +692,7 @@ namespace PdvPadaria.Services
 
                             if (Math.Abs(saldoFinal - saldoAnterior) > 0.0001)
                             {
+                                if (aj.QuantityAdded.HasValue) repostos.Add(aj.ProductId);
                                 _dbConnection.Insert(new StockMovement
                                 {
                                     Id = Guid.NewGuid().ToString(),
@@ -692,6 +715,12 @@ namespace PdvPadaria.Services
                         _dbConnection.Insert(new AppliedOwnerAdjustment { Id = aj.Id });
                     }
                 }));
+                // Uma reposição de 10 pode compensar exatamente 10 unidades vendidas offline.
+                // O saldo voltou ao anterior, mas o caixa não estava ocioso.
+                Sessao.ExecutarSeAtiva(() =>
+                {
+                    foreach (var id in repostos) Sessao.SaldosConfirmados?.Remove(id);
+                });
                 return true;
             }
             catch (Exception ex)
@@ -700,6 +729,32 @@ namespace PdvPadaria.Services
                 System.Diagnostics.Debug.WriteLine($"[ApplyOwnerAdjustments Error]: {ex.Message}");
                 return false;
             }
+        }
+
+        private double SaldoAposContagem(OwnerStockAdjustmentDto aj, string storeId, DateTime ajusteEm)
+        {
+            double deltaDepois = _dbConnection.Query<StockMovement>(
+                    "SELECT * FROM StockMovement WHERE ProductId = ? AND StoreId = ? " +
+                    "AND CreatedAt > ? AND (Reason IS NULL OR Reason <> 'AJUSTE_DONO')",
+                    aj.ProductId, storeId, ajusteEm)
+                .Sum(DeltaDoMovimento);
+
+            // Vendas legadas sem movimento ainda precisam reduzir o saldo uma unica vez.
+            double vendidoSemMovimento = _dbConnection.ExecuteScalar<double>(
+                @"SELECT COALESCE(SUM(si.Quantity), 0)
+                    FROM SaleItem si
+                    JOIN Sale s ON s.Id = si.SaleId
+                   WHERE si.ProductId = ?
+                     AND s.StoreId = ?
+                     AND s.PaymentStatus = 'APROVADO'
+                     AND s.SaleDate > ?
+                     AND NOT EXISTS (
+                         SELECT 1 FROM StockMovement m
+                          WHERE m.SaleId = s.Id AND m.ProductId = si.ProductId
+                            AND m.StoreId = s.StoreId AND UPPER(m.Type) = 'SAIDA')",
+                aj.ProductId, storeId, ajusteEm);
+
+            return Math.Max(0, aj.Quantity + deltaDepois - vendidoSemMovimento);
         }
 
         private static double DeltaDoMovimento(StockMovement movimento)
@@ -804,6 +859,7 @@ namespace PdvPadaria.Services
     // pela loja do token. Os nomes batem com as colunas do Postgres via camelCase.
     public class CadastrosDto
     {
+        public string? StoreName { get; set; }
         public string? Revisao { get; set; }
         public bool SemAlteracao { get; set; }
         // Sem valor inicial DE PROPOSITO. Lista que ja nasce vazia faz chave ausente ou
@@ -821,6 +877,8 @@ namespace PdvPadaria.Services
 
     public class OwnerStockAdjustmentDto
     {
+        // Nulo identifica contagem absoluta ou ajuste legado.
+        public double? QuantityAdded { get; set; }
         public string Id { get; set; } = string.Empty;
         public string ProductId { get; set; } = string.Empty;
         public double Quantity { get; set; }

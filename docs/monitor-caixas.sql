@@ -58,7 +58,8 @@ BEGIN
     terminal=excluded.terminal, versao=excluded.versao, contato=excluded.contato,
     sucesso=coalesce(excluded.sucesso,m.sucesso), vendas=excluded.vendas,
     movimentos=excluded.movimentos, erro=excluded.erro,
-    ultima_venda_local=coalesce(excluded.ultima_venda_local,m.ultima_venda_local)
+    ultima_venda_local=CASE WHEN excluded.erro='local' OR NOT (p_dados ? 'ultimaVendaLocal')
+                            THEN m.ultima_venda_local ELSE excluded.ultima_venda_local END
   WHERE m.contato <= excluded.contato;
   RETURN jsonb_build_object('ok',true);
 EXCEPTION WHEN data_exception THEN

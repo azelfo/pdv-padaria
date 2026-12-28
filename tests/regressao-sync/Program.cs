@@ -32,6 +32,7 @@ partial class Program
         {
             using var servidor = new ServidorLocal();
             await Ajustes(servidor);
+            await ReposicaoComVendaOffline(servidor);
             await TrocaDurantePull(servidor);
             await EncerramentoDuranteAck(servidor);
             await FilaEmLotes(servidor);
@@ -108,6 +109,66 @@ partial class Program
         await ServidorLocal.Responder(req, JsonConvert.SerializeObject(dados,
             new JsonSerializerSettings { ContractResolver = new CamelCasePropertyNamesContractResolver() }));
         Checa(await pull.WaitAsync(TimeSpan.FromSeconds(5)), "pull deve funcionar: " + sync.LastError);
+    }
+
+    static async Task ReposicaoComVendaOffline(ServidorLocal servidor)
+    {
+        foreach (var minutos in new[] { -60, 0, 60 })
+        foreach (var entrada in new[] { 10, 20 })
+        {
+            Configurar(servidor);
+            using var db = Banco();
+            using var sync = new SyncService(db, new Sessao("u", "ATENDENTE", "a", "t"));
+            var dados = Cadastros();
+            dados.StoreName = "Loja A";
+            var aj = dados.OwnerAdjustments![0];
+            dados.OwnerAdjustments.Clear();
+            dados.StoreProducts![0].Quantity = 100;
+            db.Insert(new BreadConfig { Id = "removida", StoreId = "a" });
+            db.Insert(new BreadConfig { Id = "outra", StoreId = "b" });
+            await Puxar(servidor, sync, dados, true);
+            Checa(db.Find<BreadConfig>("removida") == null && db.Find<BreadConfig>("outra") != null,
+                "lista vazia retira as faixas desativadas somente desta loja");
+            Checa(sync.Sessao.CadastrosAplicados?.StoreName == "Loja A", "nome vem do catálogo da sessão");
+            Checa(await sync.PushStockSnapshotAsync("t","a"), "saldo inicial conferido");
+
+            var quando = Contagem.AddMinutes(minutos);
+            Venda(db, quando);
+            db.Execute("UPDATE SaleItem SET Quantity=10 WHERE SaleId='v'");
+            Movimento(db, "SAIDA", 10, quando, "v", "VENDA");
+            db.Execute("UPDATE Product SET LocalStockQuantity=90 WHERE Id='p'");
+            var envio = sync.PushSalesAsync("t","a");
+            var (req, _) = await ReceberLote(servidor);
+            await ServidorLocal.Responder(req, "{\"sales\":1,\"items\":1,\"movements\":1}");
+            Checa(await envio, "nuvem confirmou venda antes do pull");
+            aj.QuantityAdded = entrada;
+            aj.Quantity = dados.StoreProducts[0].Quantity = 100 + entrada;
+            dados.OwnerAdjustments.Add(aj);
+            await Puxar(servidor, sync, dados);
+            await Puxar(servidor, sync, dados);
+            Checa(db.Find<Product>("p").LocalStockQuantity == 90 + entrada, "preserva venda e aplica a soma uma vez");
+            var saldo = sync.PushStockSnapshotAsync("t","a");
+            var foto = await servidor.Receber().WaitAsync(TimeSpan.FromSeconds(5));
+            var corpo = JObject.Parse(await new StreamReader(foto.Request.InputStream).ReadToEndAsync());
+            Checa((double)corpo["p_payload"]!["stock"]![0]!["quantity"]! == 90 + entrada, "saldo corrigido enviado");
+            await ServidorLocal.Responder(foto, "{\"stock\":1}");
+            Checa(await saldo, "confirmação de saldo após a reposição");
+        }
+
+        foreach (bool primeiraCarga in new[] { true, false })
+        {
+            Configurar(servidor);
+            using var db = Banco();
+            using var sync = new SyncService(db, new Sessao("u", "ATENDENTE", "a", "t"));
+            if (!primeiraCarga) db.Delete<Product>("p");
+            var dados = Cadastros();
+            dados.OwnerAdjustments![0].QuantityAdded = 20;
+            dados.OwnerAdjustments[0].Quantity = dados.StoreProducts![0].Quantity = 120;
+            dados.StoreProducts[0].UpdatedAt = Contagem.AddSeconds(-1);
+            await Puxar(servidor, sync, dados, primeiraCarga);
+            await Puxar(servidor, sync, dados);
+            Checa(db.Find<Product>("p").LocalStockQuantity == 120, "não reaplica soma incluída na carga inicial ou no produto novo");
+        }
     }
 
     static async Task Ajustes(ServidorLocal servidor)

@@ -53,6 +53,7 @@ partial class Program
 
     static async Task Monitoramento(ServidorLocal servidor)
     {
+        await SaldoPendente(servidor);
         await EstoqueComHistorico(servidor);
         Configurar(servidor);
         var db = Banco();

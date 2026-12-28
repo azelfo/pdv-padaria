@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
@@ -63,6 +63,7 @@ namespace PdvPadaria
         private int _totalCentavos = 0;
         private DispatcherTimer _syncTimer = null!;
         private readonly System.Threading.SemaphoreSlim _syncGate = new System.Threading.SemaphoreSlim(1, 1);
+        private int _envioVendaAguardando;
         private int _esperaAposFalha;
         private readonly System.Diagnostics.Stopwatch _desdeFalha = new System.Diagnostics.Stopwatch();
         private readonly System.Threading.SemaphoreSlim _saleGate = new System.Threading.SemaphoreSlim(1, 1);
@@ -104,20 +105,23 @@ namespace PdvPadaria
         {
             InitializeComponent();
             CurrentUser = user;
-            // Credenciais guardadas em memória só para o painel da rede (RPC exige login do dono).
-            _donoEmail = loginEmail;
-            _donoPassword = loginPassword;
 
             // A sessão nasce no login, com a loja já decidida, e termina quando esta janela
             // terminar — por logout OU pelo X. Recebê-la pronta (em vez de montar aqui) é o
             // que garante que a tela e o sincronizador falam da MESMA sessão.
             _escopo = escopo ?? throw new ArgumentNullException(nameof(escopo));
+            if (_escopo.Sessao.EhDono)
+            {
+                _donoEmail = loginEmail;
+                _donoPassword = loginPassword;
+            }
 
             OperatorNameText.Text = CurrentUser.Name;
+            LojaVinculada.Text = NomeLojaDaSessao(_escopo.Sessao);
             CartItemsList.ItemsSource = _cartItems;
 
-            // Restrição de Acesso: Atendente possui acesso exclusivo à Frente de Caixa
-            if (CurrentUser.Role.ToUpper() == "ATENDENTE")
+            // Perfis desconhecidos têm as mesmas restrições de um atendente.
+            if (!_escopo.Sessao.PodeGerirLoja)
             {
                 BtnEstoque.Visibility = Visibility.Collapsed;
                 BtnVendas.Visibility = Visibility.Collapsed;
@@ -126,13 +130,23 @@ namespace PdvPadaria
             }
 
             // Painel da Rede (consolidado das lojas) é exclusivo do DONO.
-            if (CurrentUser.Role.ToUpper() != "DONO")
+            if (!_escopo.Sessao.EhDono)
             {
                 BtnRede.Visibility = Visibility.Collapsed;
             }
 
             this.Deactivated += Window_Deactivated;
             Loaded += (s, e) => SetPdvState(PdvState.Consultation);
+        }
+
+        private static string NomeLojaDaSessao(Sessao sessao)
+        {
+            string id = sessao.LojaId;
+            if (string.IsNullOrWhiteSpace(id)) return "Loja não identificada";
+            var dados = sessao.CadastrosAplicados;
+            if (dados != null && dados.StoreId == id && dados.TenantId == sessao.RedeId &&
+                !string.IsNullOrWhiteSpace(dados.StoreName)) return dados.StoreName!.Trim();
+            return "Loja · ID " + id.Substring(0, Math.Min(8, id.Length));
         }
 
         private void Window_Deactivated(object? sender, EventArgs e)
@@ -779,7 +793,24 @@ namespace PdvPadaria
             UsarSugestaoConsulta();
         }
 
-        private void UsarSugestaoVenda()
+        private async Task<Product?> ProdutoDaSugestaoAsync(Product sugerido)
+        {
+            try
+            {
+                var atual = await App.Database.GetConnection().FindAsync<Product>(sugerido.Id);
+                if (_escopo.Encerrado) return null;
+                if (ProdutoDisponivel(atual, _escopo.Sessao)) return atual;
+                _catalogoBusca.Clear();
+                MessageBox.Show("O produto selecionado não está mais disponível.", "Produto", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Não foi possível consultar o produto. Tente novamente.", "Produto", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return null;
+        }
+
+        private async void UsarSugestaoVenda()
         {
             int i = VendaSugestoesList.SelectedIndex;
             if (i < 0 || i >= _sugestoesAtuais.Count) return;
@@ -789,8 +820,10 @@ namespace PdvPadaria
             SearchBox.Text = string.Empty;
             SearchBox.Focus();
 
-            if (produto.Type == "PAO_FRANCES") PromptPaoFrances(produto);
-            else AddProductToCart(produto, 1.0);
+            var atual = await ProdutoDaSugestaoAsync(produto);
+            if (atual == null || _currentState != PdvState.ActiveSale || _abrindoPagamento) return;
+            if (atual.Type == "PAO_FRANCES") PromptPaoFrances(atual);
+            else AddProductToCart(atual, 1.0);
         }
 
         private async void UsarSugestaoConsulta()
@@ -801,7 +834,8 @@ namespace PdvPadaria
 
             ConsultationSugestoesPopup.IsOpen = false;
             ConsultationSearchBox.Text = string.Empty;
-            await MostrarConsulta(produto);
+            var atual = await ProdutoDaSugestaoAsync(produto);
+            if (atual != null && _currentState == PdvState.Consultation) await MostrarConsulta(atual);
         }
 
         // Preenche o cartão de detalhes do produto na aba de consulta.
@@ -926,6 +960,7 @@ namespace PdvPadaria
 
         private void AddProductToCart(Product product, double quantity)
         {
+            if (!PodeAdicionar(product)) return;
             double jaNoCarrinho = _cartItems.Where(i => i.ProductId == product.Id).Sum(i => i.Quantity);
             double disponivel = product.LocalStockQuantity - jaNoCarrinho;
             if (disponivel < quantity)
@@ -992,7 +1027,7 @@ namespace PdvPadaria
                 var paes = await connection.Table<Product>()
                     .Where(p => p.Type == "PAO_FRANCES" && p.Active)
                     .ToListAsync();
-                paes = paes.OrderBy(p => p.Name).ToList();
+                paes = paes.Where(p => ProdutoDisponivel(p, _escopo.Sessao)).OrderBy(p => p.Name).ToList();
 
                 if (paes.Count == 0)
                 {
@@ -1038,7 +1073,8 @@ namespace PdvPadaria
             try
             {
                 var connection = App.Database.GetConnection();
-                _catalogoBusca = await connection.Table<Product>().Where(p => p.Active).ToListAsync();
+                var ativos = await connection.Table<Product>().Where(p => p.Active).ToListAsync();
+                _catalogoBusca = ativos.Where(p => ProdutoDisponivel(p, _escopo.Sessao)).ToList();
             }
             catch (Exception ex)
             {
@@ -1179,7 +1215,7 @@ namespace PdvPadaria
                 // Filtra pela loja e por ativo: sem isso o FirstOrDefault pegava qualquer
                 // linha da tabela — inclusive a semente local antiga — e o pão podia sair
                 // com a faixa de preço errada.
-                string storeIdPao = StoreIdentityService.Atual(CurrentUser.StoreId);
+                string storeIdPao = _escopo.Sessao.LojaId;
                 var breadConfig = await connection.Table<BreadConfig>()
                     .Where(b => b.StoreId == storeIdPao && b.Active == true)
                     .FirstOrDefaultAsync();
@@ -1220,13 +1256,19 @@ namespace PdvPadaria
             {
                 var conn = App.Database.GetConnection();
                 var lista = await conn.Table<Product>().Where(p => p.Type == "PAO_FRANCES" && p.Active).ToListAsync();
-                paes = lista.OrderBy(p => p.Name).ToList();
+                paes = lista.Where(p => ProdutoDisponivel(p, _escopo.Sessao)).OrderBy(p => p.Name).ToList();
             }
             catch
             {
                 paes = new List<Product>();
             }
-            if (paes.Count == 0) paes = new List<Product> { bread };
+            var paoSelecionado = paes.FirstOrDefault(p => p.Id == bread.Id);
+            if (paoSelecionado == null)
+            {
+                MessageBox.Show("O pão selecionado não está disponível. Consulte o cadastro e tente de novo.",
+                    "Pão", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
             var variationLabel = new TextBlock
             {
@@ -1236,8 +1278,6 @@ namespace PdvPadaria
                 FontSize = 15,
                 FontWeight = FontWeights.Bold
             };
-
-            var paoSelecionado = paes.FirstOrDefault(p => p.Id == bread.Id) ?? paes[0];
 
             var buttonsGrid = new Grid { Margin = new Thickness(0, 0, 0, 20) };
             var botoes = new List<Button>();
@@ -1386,6 +1426,7 @@ namespace PdvPadaria
         // janela de lançar pão deve continuar aberta (mesmo padrão do "Valor insuficiente").
         private bool AddBreadProductToCart(Product product, double totalValorDigitado, int quantidadePaes, string variationCode)
         {
+            if (!PodeAdicionar(product)) return false;
             // Único dos três caminhos de entrada no carrinho (produto normal, peso, pão) que
             // não conferia estoque nenhum: o pão entrava sempre, calado, e só era recusado na
             // hora de pagar. A revalidação de EstoqueDoCarrinhoConfereAsync ainda protege o
@@ -1448,7 +1489,7 @@ namespace PdvPadaria
                 {
                     var connection = App.Database.GetConnection();
                     var originalProduct = await connection.Table<Product>().Where(p => p.Id == item.ProductId).FirstOrDefaultAsync();
-                    if (originalProduct == null) return;
+                    if (!PodeAdicionar(originalProduct) || originalProduct == null) return;
 
                     if (targetVar == "INTEIRO")
                     {
@@ -1515,7 +1556,7 @@ namespace PdvPadaria
                     var connection = App.Database.GetConnection();
                     var product = await connection.Table<Product>().Where(p => p.Id == item.ProductId).FirstOrDefaultAsync();
                     
-                    if (product != null)
+                    if (PodeAdicionar(product) && product != null)
                     {
                         if (item.Variation == "INTEIRO")
                         {
@@ -1581,7 +1622,7 @@ namespace PdvPadaria
 
             try
             {
-                var connection = App.Database.GetConnection();
+                MainTabControl.IsEnabled = false;
 
                 // Última conferência antes de gravar. Entre a tela de pagamento e aqui, o outro
                 // caixa da mesma loja pode ter vendido a última peça — por isso ela continua
@@ -1617,58 +1658,20 @@ namespace PdvPadaria
                     sale.ChangeAmount = _valorRecebidoCentavos - _totalCentavos;
                 }
 
-                await App.Database.RunInTransactionAsync((tx) => _escopo.Sessao.ExecutarSeAtiva(() =>
+                var itens = _cartItems.Select(i => new SaleItem
                 {
-                    tx.Insert(sale);
+                    SaleId = saleId, ProductId = i.ProductId, Quantity = i.Quantity,
+                    PriceUnit = i.PriceUnit, Subtotal = i.Subtotal, Type = i.ProductType
+                }).ToList();
+                await App.Database.RunInTransactionAsync((tx) => _escopo.Sessao.ExecutarSeAtiva(() =>
+                    GravarVenda(tx, _escopo.Sessao, sale, itens)));
 
-                    foreach (var item in _cartItems)
-                    {
-                        var saleItem = new SaleItem
-                        {
-                            Id = Guid.NewGuid().ToString(),
-                            SaleId = saleId,
-                            ProductId = item.ProductId,
-                            Quantity = item.Quantity,
-                            PriceUnit = item.PriceUnit,
-                            Subtotal = item.Subtotal,
-                            Type = item.ProductType
-                        };
-
-                        // Lê o produto ANTES de baixar, para gravar o saldo anterior e o final
-                        // no movimento (histórico auditável sem precisar recalcular depois).
-                        var product = tx.Find<Product>(item.ProductId);
-                        double? saldoAntes = product?.LocalStockQuantity;
-                        double? saldoDepois = product != null
-                            ? Math.Max(0, product.LocalStockQuantity - item.Quantity)
-                            : (double?)null;
-
-                        var stockMovement = new StockMovement
-                        {
-                            Id = Guid.NewGuid().ToString(),
-                            ProductId = item.ProductId,
-                            StoreId = storeId,
-                            UserId = CurrentUser.Id,
-                            TenantId = tenantId,
-                            Type = "SAIDA",
-                            Quantity = item.Quantity,
-                            Reason = "VENDA",
-                            SaleId = saleId,
-                            CreatedAt = DateTime.Now,
-                            IsSynced = false,
-                            BalanceBefore = saldoAntes,
-                            BalanceAfter = saldoDepois
-                        };
-
-                        tx.Insert(saleItem);
-                        tx.Insert(stockMovement);
-
-                        if (product != null)
-                        {
-                            product.LocalStockQuantity = saldoDepois!.Value;
-                            tx.Update(product);
-                        }
-                    }
-                }));
+                // Uma venda pode terminar entre a leitura da fila e a resposta do monitor.
+                SyncStatusText.Text = "Venda pendente de envio";
+                SyncStatusText.ToolTip = null;
+                SyncStatusIndicator.Fill = AppColors.Accent;
+                if (System.Threading.Interlocked.Exchange(ref _envioVendaAguardando, 1) == 0)
+                    _ = Task.Run(() => SincronizarDadosNuvem(aposVenda: true));
 
                 // Prossiga com a impressão do cupom fiscal do PDV
                 await ImprimirCupomFiscalAsync(saleId);
@@ -1689,23 +1692,48 @@ namespace PdvPadaria
                 _valorRecebidoCentavos = 0;
 
                 UpdateTotals();
+                MainTabControl.IsEnabled = true;
                 SetPdvState(PdvState.Consultation);
-
-                _ = Task.Run(async () => await RunSincronizacaoSilenciosa());
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Falha ao salvar venda localmente: {ex.Message}", "Erro Fatal", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"Erro ao concluir a venda. Confira o histórico e o valor já recebido antes de cobrar novamente.\n{ex.Message}",
+                    "Confira a venda", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
                 _saleGate.Release();
+                MainTabControl.IsEnabled = true;
+            }
+        }
+
+        // A primeira escrita trava o saldo no SQLite. Qualquer recusa desfaz a transação inteira.
+        private static void GravarVenda(SQLite.SQLiteConnection tx, Sessao sessao, Sale venda, List<SaleItem> itens)
+        {
+            if (itens.Count == 0 || itens.Sum(i => i.Subtotal) != venda.Subtotal)
+                throw new InvalidOperationException("O carrinho mudou durante o pagamento. Confira o valor recebido.");
+            tx.Insert(venda);
+            foreach (var item in itens)
+            {
+                var produto = tx.Find<Product>(item.ProductId);
+                double depois = SaldoAposVenda(produto, sessao, item.Quantity);
+                tx.Insert(item);
+                tx.Insert(new StockMovement
+                {
+                    ProductId = item.ProductId, StoreId = venda.StoreId, UserId = venda.UserId,
+                    TenantId = venda.TenantId, Type = "SAIDA", Quantity = item.Quantity, Reason = "VENDA",
+                    SaleId = venda.Id, CreatedAt = DateTime.Now, IsSynced = false,
+                    BalanceBefore = produto!.LocalStockQuantity, BalanceAfter = depois
+                });
+                produto.LocalStockQuantity = depois;
+                if (tx.Update(produto) != 1) throw new InvalidOperationException("O saldo não pôde ser gravado.");
             }
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (_encerrandoEmCurso || _sessaoEncerrada) { e.Handled = true; return; }
+            if (_encerrandoEmCurso || _sessaoEncerrada || _abrindoPagamento || _saleGate.CurrentCount == 0)
+            { e.Handled = true; return; }
             if (MainTabControl.SelectedIndex != 0) return;
 
             if (Keyboard.Modifiers != ModifierKeys.None && Keyboard.Modifiers != ModifierKeys.Shift) return;
@@ -1879,8 +1907,9 @@ namespace PdvPadaria
         // subtotal é exatamente o valor impresso na etiqueta.
         private void AddWeightItemToCart(Product product, double pesoKg, int precoCentavos)
         {
+            if (!PodeAdicionar(product)) return;
             double jaNoCarrinho = _cartItems.Where(i => i.ProductId == product.Id).Sum(i => i.Quantity);
-            if (product.LocalStockQuantity - jaNoCarrinho < pesoKg)
+            if ((decimal)product.LocalStockQuantity - (decimal)jaNoCarrinho < (decimal)pesoKg)
             {
                 MessageBox.Show(
                     $"Estoque insuficiente para '{product.Name}'.\nDisponível: {product.LocalStockQuantity:F3} KG.",
@@ -1957,6 +1986,36 @@ namespace PdvPadaria
             AbrirModalPagamento();
         }
 
+        private static bool ProdutoDisponivel(Product? produto, Sessao sessao)
+        {
+            var catalogo = sessao.CadastrosAplicados?.Products;
+            return produto != null && produto.Active && produto.TenantId == sessao.RedeId &&
+                (catalogo == null || catalogo.Any(p => p.Id == produto.Id && p.Active));
+        }
+
+        private bool PodeAdicionar(Product? produto)
+        {
+            if (_escopo.Encerrado || _encerrandoEmCurso || _abrindoPagamento || _saleGate.CurrentCount == 0
+                || _currentState != PdvState.ActiveSale) return false;
+            if (ProdutoDisponivel(produto, _escopo.Sessao)) return true;
+            MessageBox.Show("Este produto não está disponível nesta loja.", "Produto", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        private static double SaldoAposVenda(Product? produto, Sessao sessao, double quantidade)
+        {
+            if (produto == null || !ProdutoDisponivel(produto, sessao))
+                throw new InvalidOperationException("Produto ausente ou inativo. Remova o item do carrinho.");
+            if (!(quantidade > 0) || double.IsInfinity(quantidade))
+                throw new InvalidOperationException("Quantidade inválida no carrinho.");
+            // Etiquetas de 100 g + 200 g precisam caber em 300 g, sem arredondar uma falta real.
+            decimal saldo = (decimal)produto.LocalStockQuantity - (decimal)quantidade;
+            if (saldo < 0)
+                throw new InvalidOperationException($"Estoque insuficiente para '{produto.Name}'. " +
+                    $"Disponível: {FmtQtd(produto.LocalStockQuantity)} {produto.UnitMeasure}. Reduza a quantidade no carrinho.");
+            return (double)saldo;
+        }
+
         // Confere se o carrinho ainda cabe no estoque que está no banco AGORA.
         //
         // Roda duas vezes de propósito: antes de abrir o pagamento e de novo antes de gravar.
@@ -1974,24 +2033,21 @@ namespace PdvPadaria
             // nenhuma das duas sozinha estoura, a soma sim). É a mesma soma que
             // AddProductToCart já faz na entrada (linha 925); aqui só falta ela ter sido
             // aplicada de novo na revalidação.
-            foreach (var grupo in _cartItems.GroupBy(i => i.ProductId))
+            try
             {
-                var prod = await connection.FindAsync<Product>(grupo.Key);
-                if (prod == null) continue;
-
-                double pedido = grupo.Sum(i => i.Quantity);
-                if (prod.LocalStockQuantity < pedido)
+                foreach (var grupo in _cartItems.GroupBy(i => i.ProductId))
                 {
-                    string estoqueStr = prod.UnitMeasure == "KG"
-                        ? $"{prod.LocalStockQuantity:F3} KG"
-                        : $"{(int)prod.LocalStockQuantity} UN";
-                    MessageBox.Show(
-                        $"Estoque insuficiente para '{prod.Name}'.\nDisponível: {estoqueStr}.\nRemova ou reduza a quantidade no carrinho.",
-                        "Sem Estoque", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return false;
+                    var prod = await connection.FindAsync<Product>(grupo.Key);
+                    SaldoAposVenda(prod, _escopo.Sessao, grupo.Sum(i => i.Quantity));
                 }
+                return true;
             }
-            return true;
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex is InvalidOperationException ? ex.Message : "Não foi possível consultar o estoque.",
+                    "Confira o carrinho", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
         }
 
         // Impede que F12 apertado duas vezes abra dois pagamentos: agora existe uma consulta
@@ -2002,6 +2058,7 @@ namespace PdvPadaria
         {
             if (_abrindoPagamento || _encerrandoEmCurso || _sessaoEncerrada || _escopo.Encerrado) return;
             _abrindoPagamento = true;
+            MainTabControl.IsEnabled = false;
             try
             {
                 // Recusa ANTES de o dinheiro entrar. Ver EstoqueDoCarrinhoConfereAsync.
@@ -2028,6 +2085,7 @@ namespace PdvPadaria
             finally
             {
                 _abrindoPagamento = false;
+                if (_saleGate.CurrentCount != 0) MainTabControl.IsEnabled = true;
             }
         }
 
@@ -2493,6 +2551,7 @@ namespace PdvPadaria
 
         private async void LoadLowStockAlerts()
         {
+            int request = ++_alertRequest;
             try
             {
                 var connection = App.Database.GetConnection();
@@ -2551,6 +2610,7 @@ namespace PdvPadaria
 
                 string Itens(int n) => n == 1 ? "1 item" : $"{n} itens";
 
+                if (request != _alertRequest || !string.IsNullOrEmpty(_alertRemoteStoreId) || _escopo.Encerrado) return;
                 AlertZeroStockCountText.Text     = Itens(acabouCount);
                 AlertLowStockCountText.Text      = Itens(noMinimoCount);
                 AlertTotalCriticalCountText.Text = Itens(semContagemCount);
@@ -2779,7 +2839,7 @@ namespace PdvPadaria
         // Monta o seletor de loja na aba Estoque (somente DONO). "Minha loja" + uma opção por loja.
         private async Task SetupStockStoreSelector()
         {
-            if (CurrentUser.Role.ToUpper() != "DONO")
+            if (!_escopo.Sessao.EhDono)
             {
                 StockStorePanel.Visibility = Visibility.Collapsed;
                 return;
@@ -3107,7 +3167,7 @@ namespace PdvPadaria
 
         private async Task SetupAlertStoreSelector()
         {
-            if (CurrentUser.Role.ToUpper() != "DONO") { AlertStorePanel.Visibility = Visibility.Collapsed; return; }
+            if (!_escopo.Sessao.EhDono) { AlertStorePanel.Visibility = Visibility.Collapsed; return; }
             AlertStorePanel.Visibility = Visibility.Visible;
             if (_alertSelectorReady) return;
             var lojas = _lojasCache.Count > 0 ? _lojasCache : await FetchLojasAsync();
@@ -3134,23 +3194,27 @@ namespace PdvPadaria
         {
             int request = ++_alertRequest;
             StockAlertsList.ItemsSource = null;
+            AlertZeroStockCountText.Text = AlertLowStockCountText.Text = AlertTotalCriticalCountText.Text = "—";
             try
             {
-                var arr = await FetchLojaDetalheEstoque(storeId);
+                var arr = await BuscarEstoqueParaAlertas(storeId);
                 if (request != _alertRequest || storeId != _alertRemoteStoreId || _escopo.Encerrado) return;
-                if (arr == null) { StockAlertsList.ItemsSource = null; return; }
+                if (arr == null) return;
 
                 var alerts = new List<StockAlertView>();
+                int semContagem = 0;
                 foreach (var p in arr)
                 {
-                    if (!(bool)(p["baixo"] ?? false)) continue;
+                    string situacao = SituacaoEstoqueRemoto(p);
+                    if (situacao == "SEM_LANCAMENTO") semContagem++;
+                    if (situacao != "ACABOU" && situacao != "BAIXO") continue;
                     alerts.Add(new StockAlertView
                     {
-                        Id = p["produto_id"]!.ToString(),
+                        Id = p["productId"]!.ToString(),
                         Name = p["nome"]!.ToString(),
                         Barcode = p["barcode"]?.ToString() ?? string.Empty,
                         Type = p["tipo"]?.ToString() ?? string.Empty,
-                        UnitMeasure = p["unidade"]?.ToString() ?? "UN",
+                        UnitMeasure = p["unitMeasure"]?.ToString() ?? "UN",
                         LocalStockQuantity = (double)(p["quantidade"] ?? 0),
                         MinStock = (double)(p["minimo"] ?? 0),
                         CategoryName = string.Empty
@@ -3160,10 +3224,9 @@ namespace PdvPadaria
 
                 int criticalCount = alerts.Count(a => a.LocalStockQuantity <= 0);
                 int lowCount = alerts.Count(a => a.LocalStockQuantity > 0);
-                int totalCount = alerts.Count;
                 AlertZeroStockCountText.Text = criticalCount == 1 ? "1 item" : $"{criticalCount} itens";
                 AlertLowStockCountText.Text = lowCount == 1 ? "1 item" : $"{lowCount} itens";
-                AlertTotalCriticalCountText.Text = totalCount == 1 ? "1 item" : $"{totalCount} itens";
+                AlertTotalCriticalCountText.Text = semContagem == 1 ? "1 item" : $"{semContagem} itens";
 
                 StockAlertsList.ItemsSource = alerts;
             }
@@ -3175,24 +3238,30 @@ namespace PdvPadaria
             }
         }
 
-        // Busca o array de estoque de uma loja via get_loja_detalhe (reusado por Estoque e Alertas).
-        private async Task<Newtonsoft.Json.Linq.JArray?> FetchLojaDetalheEstoque(string storeId)
+        private static string SituacaoEstoqueRemoto(Newtonsoft.Json.Linq.JToken p)
         {
-            var (from, to) = GetRedePeriodo();
+            if ((string?)p["situacao"] is string situacao) return situacao;
+            double quantidade = (double)p["quantidade"]!;
+            if (quantidade <= 0) return (bool)p["jaLancado"]! ? "ACABOU" : "SEM_LANCAMENTO";
+            return quantidade <= (double)p["minimo"]! ? "BAIXO" : "OK";
+        }
+
+        private async Task<Newtonsoft.Json.Linq.JArray?> BuscarEstoqueParaAlertas(string storeId)
+        {
             string baseUrl = EnvService.Get("SUPABASE_URL").TrimEnd('/');
             string anon = EnvService.Get("SUPABASE_ANON_KEY");
             if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(anon)) return null;
 
-            var payload = new { p_email = _donoEmail, p_password = _donoPassword, p_store_id = storeId, p_from = from, p_to = to };
+            var payload = new { p_email = _donoEmail, p_password = _donoPassword, p_store_id = storeId };
             var content = new System.Net.Http.StringContent(
                 Newtonsoft.Json.JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
             using var req = new System.Net.Http.HttpRequestMessage(
-                System.Net.Http.HttpMethod.Post, baseUrl + "/rest/v1/rpc/get_loja_detalhe");
+                System.Net.Http.HttpMethod.Post, baseUrl + "/rest/v1/rpc/get_loja_estoque");
             req.Content = content;
             req.Headers.Add("apikey", anon);
             req.Headers.Add("Authorization", "Bearer " + anon);
 
-            var resp = await _redeHttp.SendAsync(req);
+            using var resp = await _redeHttp.SendAsync(req, _escopo.Sessao.Cancelamento);
             string body = await resp.Content.ReadAsStringAsync();
             if (!resp.IsSuccessStatusCode) return null;
             var j = Newtonsoft.Json.Linq.JObject.Parse(body);
@@ -3205,14 +3274,14 @@ namespace PdvPadaria
                     "Rede", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return null;
             }
-            return j["estoque"] as Newtonsoft.Json.Linq.JArray;
+            return j["produtos"] as Newtonsoft.Json.Linq.JArray;
         }
 
         // ----- Histórico / Cancelamentos por loja (DONO) -----
 
         private async Task SetupHistoryStoreSelector()
         {
-            if (CurrentUser.Role.ToUpper() != "DONO") { HistoryStorePanel.Visibility = Visibility.Collapsed; return; }
+            if (!_escopo.Sessao.EhDono) { HistoryStorePanel.Visibility = Visibility.Collapsed; return; }
             HistoryStorePanel.Visibility = Visibility.Visible;
             if (_historySelectorReady) return;
             var lojas = _lojasCache.Count > 0 ? _lojasCache : await FetchLojasAsync();
@@ -3798,9 +3867,13 @@ namespace PdvPadaria
             {
                 if ((it.Tag as string) == productToEdit.Type) { cmbTipoProduto.SelectedItem = it; break; }
             }
-            // Tipos legados que não estão na lista (ex.: SALGADO, BOLO) caem em produção própria.
+            // Preserva tipos legados até que o dono escolha outro explicitamente.
             if (cmbTipoProduto.SelectedItem == null)
-                cmbTipoProduto.SelectedIndex = (productToEdit.Type == "NORMAL") ? 0 : 1;
+            {
+                var atual = new ComboBoxItem { Content = productToEdit.Type, Tag = productToEdit.Type };
+                cmbTipoProduto.Items.Add(atual);
+                cmbTipoProduto.SelectedItem = atual;
+            }
             stack.Children.Add(createField("Tipo do produto", cmbTipoProduto));
 
             stack.Children.Add(createField("Unidade de Medida", cmbUnidade));
@@ -4143,7 +4216,7 @@ namespace PdvPadaria
 
         private async Task SetupDashStoreSelector()
         {
-            if (CurrentUser.Role.ToUpper() != "DONO")
+            if (!_escopo.Sessao.EhDono)
             {
                 DashStorePanel.Visibility = Visibility.Collapsed;
                 DashProfitCard.Visibility = Visibility.Collapsed;
@@ -4361,7 +4434,7 @@ namespace PdvPadaria
                 DateTime fullEnd = endDate.Date.Add(endTime);
 
                 // Se o dono filtrou por loja na nuvem
-                if (CurrentUser.Role.ToUpper() == "DONO" && DashStoreSelector.SelectedItem != null)
+                if (_escopo.Sessao.EhDono && DashStoreSelector.SelectedItem != null)
                 {
                     string selectedStore = (DashStoreSelector.SelectedItem as ComboBoxItem)?.Tag as string ?? "TODAS";
                     if (selectedStore == "TODAS")
@@ -4437,7 +4510,7 @@ namespace PdvPadaria
                 DashTopProductsList.ItemsSource = topProducts;
 
                 // Lucro bruto local: faturamento - custo (PriceCost × Quantity por item)
-                if (CurrentUser.Role.ToUpper() == "DONO")
+                if (_escopo.Sessao.EhDono)
                 {
                     long totalCost = 0;
                     foreach (var item in todayItems)
@@ -4508,19 +4581,18 @@ namespace PdvPadaria
             await SincronizarDadosNuvem();
         }
 
-        private async Task<(bool Success, string Error)> SincronizarDadosNuvem(bool aguardarCiclo = false)
+        private async Task<(bool Success, string Error)> SincronizarDadosNuvem(bool aguardarCiclo = false, bool aposVenda = false)
         {
             if (_encerrando || _escopo.Encerrado) return (false, "Sessão encerrada.");
 
-            // Trava anti-sobreposição ATÔMICA: timer de 60s, botão manual e o sync disparado após
-            // venda/cancelamento podem vir de threads diferentes. WaitAsync(0) não bloqueia — se já
-            // houver um sync em curso, sai sem erro (evita dois ciclos simultâneos corromperem o SQLite).
-            if (aguardarCiclo)
+            // No máximo um envio pós-venda fica na espera. O temporizador não forma fila.
+            if (aguardarCiclo || aposVenda)
                 await _syncGate.WaitAsync();
             else if (!await _syncGate.WaitAsync(0))
                 return (false, "Já existe uma sincronização em andamento.");
             try
             {
+                if (aposVenda) System.Threading.Volatile.Write(ref _envioVendaAguardando, 0);
                 if (_encerrando || _escopo.Encerrado) return (false, "Sessão encerrada.");
                 // Vendas consecutivas sem internet não devem disparar uma conexão a cada tecla.
                 if (!aguardarCiclo && _desdeFalha.Elapsed.TotalSeconds < _esperaAposFalha)
@@ -4553,6 +4625,7 @@ namespace PdvPadaria
                     throw;
                 }
                 bool monitorOk = await syncService.InformarCaixaAsync(fila, falha);
+                bool novaVenda = false;
 
                 Dispatcher.Invoke(() => {
                     if (_escopo.Encerrado) return;
@@ -4564,9 +4637,16 @@ namespace PdvPadaria
                     // lugar que cobre os quatro gatilhos (timer, botão manual, pós-venda,
                     // pós-edição de produto): todos passam por SincronizarDadosNuvem.
                     if (pullSuccess) _catalogoBusca.Clear();
+                    if (pullSuccess) LojaVinculada.Text = NomeLojaDaSessao(_escopo.Sessao);
 
                     SyncStatusText.ToolTip = null;
-                    if (!fila.Vazia)
+                    novaVenda = System.Threading.Volatile.Read(ref _envioVendaAguardando) != 0;
+                    if (novaVenda && falha == null)
+                    {
+                        SyncStatusText.Text = "Atualizando a fila de vendas…";
+                        SyncStatusIndicator.Fill = AppColors.Accent;
+                    }
+                    else if (!fila.Vazia)
                     {
                         SyncStatusText.Text = $"Fila: {fila.Vendas} venda(s) · {fila.Movimentos} mov.";
                         SyncStatusText.ToolTip = $"Pendentes: {fila.Vendas} venda(s) e {fila.Movimentos} movimento(s).";
@@ -4586,7 +4666,7 @@ namespace PdvPadaria
                 });
 
                 if (falha != null) return (false, syncService.LastError);
-                if (!fila.Vazia) return (false, "Há operações novas na fila. Aguarde a próxima sincronização.");
+                if (novaVenda || !fila.Vazia) return (false, "Há operações novas na fila. Aguarde a próxima sincronização.");
                 return (true, string.Empty);
             }
             catch (Exception ex)
@@ -4711,8 +4791,19 @@ namespace PdvPadaria
                 else estado = "Sem confirmação";
                 string versao = c["versao"]?.ToString() ?? "";
                 if (versao.Length > 0) terminal += " v" + versao;
+                var falha = (string?)c["erro"] switch
+                {
+                    "vendas" => "ao enviar vendas",
+                    "cadastros" => "ao ler cadastros",
+                    "estoque" => "ao enviar estoque",
+                    "local" => "ao ler o banco local",
+                    null => null,
+                    _ => "ao sincronizar"
+                };
+                if (falha != null) estado += (estado == "Falha" ? " " : " · Falha ") + falha;
+                string ultimaLocal = ((DateTime?)c["ultimaVendaLocal"])?.ToString("dd/MM HH:mm") ?? "—";
                 linhas.Add($"{terminal} · {estado} · Contato {Hora(contato)} · Sincronização {Hora(sucesso)}" +
-                    $" · Vendas {vendas?.ToString() ?? "—"} · Movimentos {movimentos?.ToString() ?? "—"}");
+                    $" · Última venda local {ultimaLocal} · Fila de vendas {vendas?.ToString() ?? "—"} · Movimentos {movimentos?.ToString() ?? "—"}");
             }
             if (linhas.Count == 0) linhas.Add("Sem monitoramento");
             if (recentes > 1) linhas.Add("Mais de um caixa ativo. Confira o saldo de estoque da loja.");
@@ -4796,14 +4887,17 @@ namespace PdvPadaria
                     foreach (var l in lojasArr)
                     {
                         int baixo = (int?)l["estoque_baixo"] ?? 0;
+                        int acabou = (int?)l["estoque_acabou"] ?? 0;
+                        int semContagem = (int?)l["estoque_sem_lancamento"] ?? 0;
                         lojas.Add(new RedeLojaView
                         {
                             StoreId = l["storeId"]?.ToString() ?? string.Empty,
                             Nome = l["nome"]?.ToString() ?? "Loja",
-                            Resumo = $"{(l["vendas_qtd"] ?? 0)} venda(s) · {(l["estoque_produtos"] ?? 0)} produtos",
+                            Resumo = $"{(l["vendas_qtd"] ?? 0)} venda(s) · {(l["estoque_produtos"] ?? 0)} produtos" +
+                                (semContagem > 0 ? $" · {semContagem} sem contagem" : ""),
                             FatString = FormatBRL((long?)l["faturamento_centavos"] ?? 0),
-                            AlertaText = baixo > 0 ? $"{baixo} em falta" : string.Empty,
-                            TemAlerta = baixo > 0 ? Visibility.Visible : Visibility.Collapsed
+                            AlertaText = $"{acabou} em falta · {baixo} no mínimo",
+                            TemAlerta = baixo + acabou > 0 ? Visibility.Visible : Visibility.Collapsed
                         });
                     }
                 }

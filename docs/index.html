@@ -409,7 +409,7 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
       <div id="vendaErr" class="err hidden"></div>
     </div>
 
-    <!-- ABA: PÃO (conferência anti-desvio) -->
+    <!-- ABA: PÃO -->
     <div id="tab-pao" class="tab-pane">
       <div class="estq-header">
         <select id="paoLoja"></select>
@@ -426,9 +426,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
       </div>
 
       <div class="muted" style="font-size:12px;line-height:1.5">
-        A conferência compara o último saldo que você lançou para a loja com tudo
-        que o caixa vendeu desde então. <b>Faltou</b> significa pão que saiu do
-        estoque sem venda registrada — é aí que o dinheiro não bate.
+        A data filtra apenas a receita do dia. O saldo esperado é o último saldo lançado
+        na loja (base) menos as vendas desde então. Se o saldo no sistema for diferente,
+        confira a sincronização, os ajustes e a contagem física.
       </div>
 
       <div id="paoErr" class="err hidden"></div>
@@ -476,13 +476,20 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
     </div>
     <div class="muted" style="font-size:12px;margin-bottom:10px">O produto fica disponível em todas as lojas. Depois é só lançar a quantidade de cada uma.</div>
 
-    <label>Nome do produto</label>
+    <label for="prodNome">Nome do produto</label>
     <input id="prodNome" type="text" placeholder="ex: Refrigerante 2L" />
 
-    <label>Categoria</label>
+    <label for="prodCategoria">Categoria</label>
     <select id="prodCategoria"></select>
 
-    <label>Unidade de medida</label>
+    <label for="prodTipo">Tipo do produto</label>
+    <select id="prodTipo">
+      <option value="NORMAL">Mercadoria (revenda)</option>
+      <option value="PRODUCAO">Produção própria (bolo, salgado, torta)</option>
+      <option value="PAO_FRANCES">Pão (vendido por valor, tecla F4)</option>
+    </select>
+
+    <label for="prodUnidade">Unidade de medida</label>
     <select id="prodUnidade">
       <option value="UN">Unidade (UN)</option>
       <option value="KG">Quilo (KG)</option>
@@ -519,6 +526,10 @@ let detalheRequisicao = 0;
 
 const $ = id => document.getElementById(id);
 const brl = c => (c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function textoHtml(s){
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
 async function rpc(fn, body, signal){
   try{
     const r = await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn, {
@@ -574,14 +585,14 @@ function renderDash(d){
   $('lojas').innerHTML = (d.lojas||[]).map(l=>`
     <div class="loja">
       <div>
-        <div class="nome">${l.nome}${badgeEstoque(l)}</div>
-        <div class="meta">${l.vendas_qtd} venda(s) · ${l.estoque_produtos} produtos${l.estoque_sem_lancamento>0?` · <span class="pend">${l.estoque_sem_lancamento} sem contagem</span>`:''}</div>
+        <div class="nome">${textoHtml(l.nome)}${badgeEstoque(l)}</div>
+        <div class="meta">${textoHtml(l.vendas_qtd)} venda(s) · ${textoHtml(l.estoque_produtos)} produtos${l.estoque_sem_lancamento>0?` · <span class="pend">${textoHtml(l.estoque_sem_lancamento)} sem contagem</span>`:''}</div>
       </div>
       <div class="fat">${brl(l.faturamento_centavos)}</div>
     </div>`).join('');
 
   $('top').innerHTML = (d.top_produtos||[]).length
-    ? d.top_produtos.map(t=>`<div class="top"><div>${t.nome} <span class="q">×${t.qtd}</span></div><div>${brl(t.faturamento_centavos)}</div></div>`).join('')
+    ? d.top_produtos.map(t=>`<div class="top"><div>${textoHtml(t.nome)} <span class="q">×${textoHtml(t.qtd)}</span></div><div>${brl(t.faturamento_centavos)}</div></div>`).join('')
     : '<div class="muted" style="padding:8px 0">Nenhuma venda no período.</div>';
 
   $('atualizado').textContent = "Atualizado às "+new Date().toLocaleTimeString('pt-BR');
@@ -601,9 +612,6 @@ const horaCaixa = new Intl.DateTimeFormat('pt-BR', {
 function dataCaixa(iso, local=false){
   const ms = iso ? Date.parse(local ? iso+'-03:00' : iso) : NaN;
   return Number.isFinite(ms) ? horaCaixa.format(ms) : '—';
-}
-function textoHtml(s){
-  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
 const recente = idade=>idade>=0 && idade<=180000;
 function estadoCaixa(c, agora){
@@ -680,11 +688,12 @@ document.addEventListener('visibilitychange',carregarCaixas);
 setInterval(carregarCaixas,60000);
 
 // ---- Estoque ----
-function preencherSeletorLojas(){
-  const sel = $('estqLoja');
+function preencherSeletorLojas(id='estqLoja'){
+  const sel = $(id);
   const atual = sel.value;
-  sel.innerHTML = '<option value="">— selecione a loja —</option>' +
-    lojasList.map(l=>`<option value="${l.storeId}">${l.nome}</option>`).join('');
+  const primeira = id==='estqLoja' ? '— selecione a loja —' : 'Todas as lojas';
+  sel.innerHTML = `<option value="">${primeira}</option>` +
+    lojasList.map(l=>`<option value="${textoHtml(l.storeId)}">${textoHtml(l.nome)}</option>`).join('');
   if(atual) sel.value = atual;
 }
 
@@ -773,14 +782,16 @@ function renderEstoque(){
   }
 
   $('estqCard').innerHTML = visiveis.map(({p,i})=>`
-    <div class="prod-row" data-i="${i}" data-pid="${p.productId}" data-orig="${p.quantidade}">
+    <div class="prod-row" data-i="${i}">
       <div class="prod-info">
-        <div class="prod-nome">${p.nome}${etiquetaTipo(p.tipo)}${etiquetaSituacao(p)}</div>
-        <div class="prod-meta">${p.unitMeasure} · mín ${p.minimo}</div>
+        <div class="prod-nome">${textoHtml(p.nome)}${etiquetaTipo(p.tipo)}${etiquetaSituacao(p)}</div>
+        <div class="prod-meta">${textoHtml(p.unitMeasure)} · mín ${textoHtml(p.minimo)}</div>
       </div>
-      <input type="number" class="qty-input" value="${p.quantidade}" min="0" step="${p.unitMeasure==='KG'?'0.001':'1'}" data-i="${i}" />
+      <input type="number" class="qty-input" value="${textoHtml(p.quantidade)}" min="0" step="${p.unitMeasure==='KG'?'0.001':'1'}" data-i="${i}" />
       <button class="btn-save" data-i="${i}" onclick="salvarItem(this)">Salvar</button>
-      <button class="btn-del" data-i="${i}" onclick="excluirItem(this)" title="Excluir produto">🗑</button>
+      ${ehPao(p.tipo)
+        ? '<button class="btn-del" disabled title="Pão protegido contra exclusão" aria-label="Pão protegido contra exclusão">🔒</button>'
+        : `<button class="btn-del" data-i="${i}" onclick="excluirItem(this)" title="Excluir produto">🗑</button>`}
     </div>`).join('');
 }
 
@@ -831,7 +842,7 @@ async function excluirItem(btn){
   const i = parseInt(btn.dataset.i);
   const prods = window._estqProds;
   const prod = prods?.[i];
-  if(!prod) return;
+  if(!prod || ehPao(prod.tipo)) return;
 
   if(!confirm(`Excluir "${prod.nome}"?\n\nO produto será removido de todas as lojas e some do PDV no próximo sync. O histórico de vendas é preservado.`)) return;
 
@@ -867,9 +878,6 @@ async function excluirItem(btn){
 }
 
 // ---- Novo produto ----
-// Nome da categoria que conta como "produção própria" (define o tipo do produto).
-function categoriaEhProducao(nome){ return (nome||'').toLowerCase().includes('produ'); }
-
 function abrirNovoProduto(){
   const cats = window._estqCategorias || [];
   if(!cats.length){
@@ -877,7 +885,8 @@ function abrirNovoProduto(){
     $('estqErr').classList.remove('hidden');
     return;
   }
-  $('prodCategoria').innerHTML = cats.map(c=>`<option value="${c.id}" data-nome="${c.nome}">${c.nome}</option>`).join('');
+  $('prodCategoria').innerHTML = cats.map(c=>`<option value="${textoHtml(c.id)}">${textoHtml(c.nome)}</option>`).join('');
+  $('prodTipo').value='NORMAL';
   $('prodNome').value=''; $('prodPrecoVenda').value=''; $('prodPrecoCusto').value=''; $('prodBarras').value='';
   $('prodUnidade').value='UN';
   $('prodErr').classList.add('hidden');
@@ -913,10 +922,13 @@ async function gerarCodigoInterno(){
 async function salvarNovoProduto(){
   const nome = $('prodNome').value.trim();
   if(!nome){ $('prodNome').focus(); return; }
-  const catOpt = $('prodCategoria').selectedOptions[0];
-  const catId = catOpt?.value;
-  const catNome = catOpt?.dataset.nome || '';
-  const tipo = categoriaEhProducao(catNome) ? 'PRODUCAO' : 'NORMAL';
+  const catId = $('prodCategoria').value;
+  const tipo = $('prodTipo').value;
+  if(!catId || !['NORMAL','PRODUCAO','PAO_FRANCES'].includes(tipo)){
+    $('prodErr').textContent = 'Selecione a categoria e o tipo do produto.';
+    $('prodErr').classList.remove('hidden');
+    return;
+  }
   const unidade = $('prodUnidade').value;
   const precoVenda = Math.round(parseFloat($('prodPrecoVenda').value||'0')*100);
   const precoCusto = Math.round(parseFloat($('prodPrecoCusto').value||'0')*100);
@@ -1018,21 +1030,12 @@ function statusLabel(s){
 }
 function fmtHoraData(iso){
   const d=new Date(iso);
-  if(isNaN(d)) return iso;
+  if(isNaN(d)) return '—';
   const hoje=new Date(); hoje.setHours(0,0,0,0);
   const dia=new Date(d); dia.setHours(0,0,0,0);
   const hora=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   if(dia.getTime()===hoje.getTime()) return hora;
   return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hora;
-}
-
-// ---- Vendas: seletor de loja ----
-function preencherSeletorVendaLojas(){
-  const sel=$('vendaLoja');
-  const atual=sel.value;
-  sel.innerHTML='<option value="">Todas as lojas</option>'+
-    lojasList.map(l=>`<option value="${l.storeId}">${l.nome}</option>`).join('');
-  if(atual) sel.value=atual;
 }
 
 // ---- Vendas: carregar lista ----
@@ -1071,7 +1074,7 @@ async function carregarVendas(){
   const qtd=resumo ? resumo.vendas_qtd : aprovadas.length;
   $('vendaResumo').innerHTML=`
     <div><div class="vr-fat">${brl(totFat)}</div><div class="vr-l">Faturamento aprovado${parcial?' nesta lista':''}</div></div>
-    <div style="text-align:right"><div class="vr-fat">${qtd}</div><div class="vr-l">Vendas${parcial?' nesta lista':''}</div></div>`;
+    <div style="text-align:right"><div class="vr-fat">${textoHtml(qtd)}</div><div class="vr-l">Vendas${parcial?' nesta lista':''}</div></div>`;
 
   if(!vendas.length){
     $('vendaLista').innerHTML='<div class="muted" style="padding:8px 0">Nenhuma venda no período.</div>';
@@ -1081,11 +1084,11 @@ async function carregarVendas(){
   const mostrarLoja=!storeId;
   const aviso=parcial || resumo?.total_registros>vendas.length
     ? `<div class="muted" style="padding:8px 0">Exibindo as ${vendas.length} vendas mais recentes.${parcial?' Os valores acima são parciais; reduza o período para conferir todas as vendas.':''}</div>` : '';
-  $('vendaLista').innerHTML=aviso+vendas.map((v,i)=>`
-    <div class="venda-row" onclick="abrirVendaDetalhe('${v.id}')">
+  $('vendaLista').innerHTML=aviso+vendas.map(v=>`
+    <div class="venda-row" data-venda="${textoHtml(v.id)}" onclick="abrirVendaDetalhe(this.dataset.venda)">
       <div>
-        <div class="venda-hora">${fmtHoraData(v.data)}<span class="badge-status ${statusClass(v.status)}">${statusLabel(v.status)}</span></div>
-        <div class="venda-meta">${metodoLabel(v.metodo)} · ${(+v.itens||0)} item(ns)${mostrarLoja&&v.loja?` · ${v.loja}`:''}</div>
+        <div class="venda-hora">${fmtHoraData(v.data)}<span class="badge-status ${statusClass(v.status)}">${textoHtml(statusLabel(v.status))}</span></div>
+        <div class="venda-meta">${textoHtml(metodoLabel(v.metodo))} · ${(+v.itens||0)} item(ns)${mostrarLoja&&v.loja?` · ${textoHtml(v.loja)}`:''}</div>
       </div>
       <div style="display:flex;align-items:center">
         <div class="venda-tot">${brl(v.total_centavos)}</div>
@@ -1104,14 +1107,14 @@ async function abrirVendaDetalhe(saleId){
   if(requisicao !== detalheRequisicao) return;
 
   if(d.error){
-    $('vendaModalBody').innerHTML=`<div class="err">${d.error==='not_found'?'Venda não encontrada.':d.error==='invalid_credentials'?'Sessão expirada.':d.error}</div>`;
+    $('vendaModalBody').innerHTML=`<div class="err">${d.error==='not_found'?'Venda não encontrada.':d.error==='invalid_credentials'?'Sessão expirada.':textoHtml(d.error)}</div>`;
     return;
   }
 
   const itens=(d.itens||[]).map(it=>`
     <div class="md-item">
       <div>
-        <div>${it.nome}</div>
+        <div>${textoHtml(it.nome)}</div>
         <div class="qi">${(+it.quantidade||0)} × ${brl(it.preco_unit_centavos)}</div>
       </div>
       <div style="font-weight:600">${brl(it.subtotal_centavos)}</div>
@@ -1122,9 +1125,9 @@ async function abrirVendaDetalhe(saleId){
 
   $('vendaModalBody').innerHTML=`
     <div class="md-row"><span class="k">Data</span><span>${new Date(d.data).toLocaleString('pt-BR')}</span></div>
-    ${d.loja?`<div class="md-row"><span class="k">Loja</span><span>${d.loja}</span></div>`:''}
-    <div class="md-row"><span class="k">Pagamento</span><span>${metodoLabel(d.metodo)}</span></div>
-    <div class="md-row"><span class="k">Status</span><span><span class="badge-status ${statusClass(d.status)}">${statusLabel(d.status)}</span></span></div>
+    ${d.loja?`<div class="md-row"><span class="k">Loja</span><span>${textoHtml(d.loja)}</span></div>`:''}
+    <div class="md-row"><span class="k">Pagamento</span><span>${textoHtml(metodoLabel(d.metodo))}</span></div>
+    <div class="md-row"><span class="k">Status</span><span><span class="badge-status ${statusClass(d.status)}">${textoHtml(statusLabel(d.status))}</span></span></div>
 
     <div class="md-sec">Itens</div>
     ${itens||'<div class="muted">Sem itens.</div>'}
@@ -1160,17 +1163,6 @@ function wirePeriods(periodsId, customId, state, onApply){
 }
 
 // ================= CONFERÊNCIA DE PÃO =================
-// Compara o último saldo que o dono lançou para a loja com o que o caixa vendeu
-// desde então. Se sobrar pão a menos do que o esperado, saiu estoque sem venda —
-// é o sinal de que o dinheiro do caixa não vai bater.
-
-function preencherSeletorPaoLojas(){
-  const sel=$('paoLoja');
-  const atual=sel.value;
-  sel.innerHTML='<option value="">Todas as lojas</option>'+
-    lojasList.map(l=>`<option value="${l.storeId}">${l.nome}</option>`).join('');
-  if(atual) sel.value=atual;
-}
 
 function paoDiaSelecionado(){
   if(!$('paoDia').value){
@@ -1220,9 +1212,10 @@ async function carregarPao(){
     return;
   }
 
-  // Resumo: total que faltou na rede (só o que está negativo) e receita do dia.
-  const faltouUn  = linhas.reduce((s,l)=> s + (l.diferenca<0 ? -l.diferenca : 0), 0);
-  const faltouRS  = linhas.reduce((s,l)=> s + (l.diferenca<0 ? -l.valorDiferenca : 0), 0);
+  const comBase = linhas.filter(l=>l.baseEm);
+  const abaixo = comBase.filter(l=>l.diferenca<=-0.001);
+  const diferencaUn = abaixo.reduce((s,l)=>s-l.diferenca,0);
+  const diferencaCentavos = abaixo.reduce((s,l)=>s-l.valorDiferenca,0);
   const receitaDia= linhas.reduce((s,l)=> s + (l.receitaNoDia||0), 0);
 
   $('paoResumo').innerHTML = `
@@ -1231,11 +1224,11 @@ async function carregarPao(){
       <div class="vr-fat">${brl(receitaDia)}</div>
     </div>
     <div style="text-align:right">
-      <div class="vr-l">Faltando</div>
-      <div class="vr-fat" style="color:${faltouUn>0?'var(--red)':'var(--green)'}">
-        ${faltouUn>0 ? faltouUn+' un' : 'OK'}
+      <div class="vr-l">Abaixo do esperado</div>
+      <div class="vr-fat" style="color:${abaixo.length?'var(--red-soft)':'var(--muted)'}">
+        ${comBase.length ? fmtQtd(diferencaUn)+' un' : 'Sem base'}
       </div>
-      ${faltouUn>0?`<div class="pao-loja">${brl(faltouRS)}</div>`:''}
+      ${diferencaCentavos>0?`<div class="pao-loja">Estimativa de ${brl(diferencaCentavos)}</div>`:''}
     </div>`;
 
   $('paoLista').innerHTML = linhas.map(l=>{
@@ -1244,23 +1237,22 @@ async function carregarPao(){
     // Tolera arredondamento de ponto flutuante em quantidades fracionadas.
     const cls   = semBase ? 'sobra' : (Math.abs(dif) < 0.001 ? 'ok' : (dif < 0 ? 'falta' : 'sobra'));
     const label = semBase ? 'Sem base'
-      : (Math.abs(dif) < 0.001 ? 'Confere'
-        : (dif < 0 ? `Faltou ${fmtQtd(-dif)}` : `Sobrou ${fmtQtd(dif)}`));
-    const desde = l.baseEm ? fmtHoraData(l.baseEm) : '—';
+      : (Math.abs(dif) < 0.001 ? 'Saldos iguais'
+        : (dif < 0 ? `${fmtQtd(-dif)} abaixo` : `${fmtQtd(dif)} acima`));
     return `
       <div class="pao-row">
         <div class="pao-head">
           <div>
-            <div class="pao-nome">${l.produto}</div>
-            <div class="pao-loja">${l.loja} · desde ${desde}</div>
+            <div class="pao-nome">${textoHtml(l.produto)}</div>
+            <div class="pao-loja">${textoHtml(l.loja)}${semBase ? '' : ' · desde '+fmtHoraData(l.baseEm)}</div>
           </div>
           <div class="pao-dif ${cls}">${label}</div>
         </div>
         <div class="pao-nums">
-          <div><span>Enviado</span><b>${fmtQtd(l.base)}</b></div>
-          <div><span>Vendido</span><b>${fmtQtd(l.vendido)}</b></div>
-          <div><span>Esperado</span><b>${fmtQtd(l.esperado)}</b></div>
-          <div><span>No balcão</span><b>${fmtQtd(l.saldoAtual)}</b></div>
+          <div><span>Base</span><b>${semBase ? '—' : fmtQtd(l.base)}</b></div>
+          <div><span>Vendido</span><b>${semBase ? '—' : fmtQtd(l.vendido)}</b></div>
+          <div><span>Esperado</span><b>${semBase ? '—' : fmtQtd(l.esperado)}</b></div>
+          <div><span>No sistema</span><b>${fmtQtd(l.saldoAtual)}</b></div>
         </div>
       </div>`;
   }).join('');
@@ -1301,8 +1293,8 @@ function badgeEstoque(l){
   const acabou = l.estoque_acabou || 0;
   const baixo  = l.estoque_baixo  || 0;
   const partes = [];
-  if(acabou) partes.push(`${acabou} acabou`);
-  if(baixo)  partes.push(`${baixo} no mínimo`);
+  if(acabou) partes.push(`${textoHtml(acabou)} acabou`);
+  if(baixo)  partes.push(`${textoHtml(baixo)} no mínimo`);
   return partes.length ? `<span class="badge alerta">${partes.join(' · ')}</span>` : '';
 }
 
@@ -1322,11 +1314,11 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     if(btn.dataset.tab==='caixas') carregarCaixas();
     if(btn.dataset.tab==='estoque' && lojasList.length) preencherSeletorLojas();
     if(btn.dataset.tab==='vendas'){
-      preencherSeletorVendaLojas();
+      preencherSeletorLojas('vendaLoja');
       carregarVendas();
     }
     if(btn.dataset.tab==='pao'){
-      preencherSeletorPaoLojas();
+      preencherSeletorLojas('paoLoja');
       carregarPao();
     }
   };

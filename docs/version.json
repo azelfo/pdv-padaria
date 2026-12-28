@@ -1,8 +1,8 @@
 {
-  "notes": "Corrige a falha de sincronização de estoque quando um produto inativo só existe no histórico deste caixa. O histórico local e a configuração da loja são preservados.",
-  "version": "1.1.20",
+  "notes": "O caixa mostra a loja vinculada. Reposições novas preservam vendas offline e a troca de loja aguarda o saldo confirmado. Melhorias nos alertas, nos cadastros e na conferência da venda.",
+  "version": "1.1.21",
   "url": "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-  "sha256": "a754cd5e9b1e2b085a21730d3c3688e3ef2c7c6f94ff6bb323d9d804d63cbb84",
-  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.20/Setup_PadariaVenancio_Completo.exe",
-  "fullSha256": "b4c5439e2c10e49f75f88c3f7b70dab4bb4b71a26aa7b793e303ff2d52399b73"
+  "sha256": "4f527d529b1fd126cd5cb51bfefb802d178edaf7c8e1ae07f873ed048abb4aa7",
+  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.21/Setup_PadariaVenancio_Completo.exe",
+  "fullSha256": "f29202576b677adb89a1cd85de1f2f2c42b66f1cfd20214c3ff691cc28fb9179"
 }

@@ -52,14 +52,8 @@ namespace PdvPadaria.Services
             AbertaEm = DateTime.Now;
         }
 
-        /// <summary>
-        /// É a mesma sessão que iniciou aquela operação? Falso quando a operação nasceu
-        /// numa sessão que já foi encerrada — o resultado dela deve ser descartado.
-        /// </summary>
-        public bool MesmaGeracao(string geracao) =>
-            !string.IsNullOrEmpty(geracao) && string.Equals(geracao, Geracao, StringComparison.Ordinal);
-
         public bool EhDono => string.Equals(Papel, "DONO", StringComparison.OrdinalIgnoreCase);
+        public bool PodeGerirLoja => EhDono || string.Equals(Papel, "GERENTE", StringComparison.OrdinalIgnoreCase);
 
         public void GarantirAtiva()
         {

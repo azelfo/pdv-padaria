@@ -23,19 +23,19 @@ async function carregar(manifesto, ok = true, agora = 1) {
 }
 
 (async () => {
-  const completo = "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.20/Setup_PadariaVenancio_Completo.exe";
+  const completo = "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.21/Setup_PadariaVenancio_Completo.exe";
   const padrao = "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe";
-  const valido = await carregar({ version: "1.1.20", fullUrl: completo, url: padrao });
-  assert.equal(valido.versao.textContent, "Versão 1.1.20");
+  const valido = await carregar({ version: "1.1.21", fullUrl: completo, url: padrao });
+  assert.equal(valido.versao.textContent, "Versão 1.1.21");
   assert.equal(valido["baixar-completo"].href, completo);
   assert.equal(valido["baixar-padrao"].href, padrao);
-  const recarregado = await carregar({ version: "1.1.20" }, true, 2);
+  const recarregado = await carregar({ version: "1.1.21" }, true, 2);
   assert.notEqual(valido.consulta.url, recarregado.consulta.url);
   assert.match(valido.consulta.url, /^https:\/\/raw\.githubusercontent\.com\/azelfo\/pdv-padaria\/main\/docs\/version\.json\?/);
   assert.equal(valido.consulta.cache, "no-store");
 
   const recusado = await carregar({ fullUrl: "javascript:alert(1)", url: "https://example.invalid/setup.exe" });
-  assert.match(recusado["baixar-completo"].href, /\/v1\.1\.20\/Setup_PadariaVenancio_Completo\.exe$/);
+  assert.match(recusado["baixar-completo"].href, /\/v1\.1\.21\/Setup_PadariaVenancio_Completo\.exe$/);
   assert.equal(recusado["baixar-padrao"].href, padrao);
   const indisponivel = await carregar({ version: "incorreta" }, false);
   assert.equal(indisponivel.versao.textContent, "Versão atual");

@@ -12,11 +12,11 @@ const {pgcrypto} = local('@electric-sql/pglite/contrib/pgcrypto');
 const sql = file => readFileSync(resolve(__dirname, file), 'utf8');
 
 async function main() {
-  const [setup, testes] = sql('testes_monitor_caixas.sql').split('-- APLICAR MIGRACAO');
+  const [setup, testes, testesReposicao] = sql('testes_monitor_caixas.sql').split(/-- APLICAR (?:MIGRACAO|REPOSICAO)/);
   const identidade = sql('../docs/supabase_rpcs.sql').match(
     /CREATE OR REPLACE FUNCTION public\.loja_do_token\([\s\S]*?\n\$\$;/
   );
-  if (!identidade || !testes) throw new Error('Fixture ou função de identidade ausente');
+  if (!identidade || !testes || !testesReposicao) throw new Error('Fixture ou função de identidade ausente');
   const migracao = sql('../docs/monitor-caixas.sql');
   const db = new PGlite({extensions:{pgcrypto}});
   try {
@@ -26,6 +26,11 @@ async function main() {
     await db.exec(migracao); // a reaplicação precisa preservar os dados anteriores
     await db.exec(testes);
     console.log('OK: monitor, autorização, isolamento, pendências, recebimento e atualização condicional.');
+    const reposicao = sql('../docs/reposicao-caixas.sql');
+    await db.exec(reposicao);
+    await db.exec(reposicao);
+    await db.exec(testesReposicao);
+    console.log('OK: reposição, saldos anteriores, isolamento por loja e rede, permissões e proteção de pão.');
   } finally { await db.close(); }
 }
 main().catch(e => {

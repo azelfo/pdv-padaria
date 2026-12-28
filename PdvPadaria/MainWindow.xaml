@@ -534,7 +534,9 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="FRENTE DE CAIXA" FontSize="20" FontWeight="Black" Foreground="{StaticResource PremiumTextGradient}" VerticalAlignment="Center"/>
                             <Border CornerRadius="4" Background="{StaticResource AccentBadge}" Padding="6,3" Margin="10,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="LOJA PRINCIPAL" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                                <TextBlock x:Name="LojaVinculada" FontSize="11" MaxWidth="230" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                           FontWeight="Bold" Foreground="{StaticResource Accent}"/>
                             </Border>
                         </StackPanel>
 

@@ -11,7 +11,7 @@ function el(id) {
   if (!elements.has(id)) elements.set(id, {
     value: '', innerHTML: '', textContent: '', dataset: {}, disabled: false,
     classList: { values:new Set(), add(c){this.values.add(c)}, remove(c){this.values.delete(c)}, contains(c){return this.values.has(c)} },
-    focus() {}, selectedOptions: []
+    focus() {}
   });
   return elements.get(id);
 }
@@ -78,9 +78,53 @@ async function main() {
   assert.equal(run('situacaoDe(window._estqProds[0])'), 'ACABOU');
   input.value = '25';
 
+  const nome = 'Pão <especial> "A&B"';
+  const escapado = 'Pão &lt;especial&gt; &quot;A&amp;B&quot;';
+  const loja = { nome, storeId:'loja"1' };
+  context.renderDash({ rede:{}, lojas:[loja], top_produtos:[{nome}] });
+  for (const id of ['estqLoja','vendaLoja','paoLoja']){
+    context.preencherSeletorLojas(id);
+    assert.ok(el(id).innerHTML.includes(escapado));
+    assert.match(el(id).innerHTML, /value="loja&quot;1"/);
+  }
+  for (const id of ['lojas','top']) assert.ok(el(id).innerHTML.includes(escapado));
+  stock();
+  Object.assign(context.window._estqProds[0], {nome,tipo:'PAO_FRANCES',unitMeasure:'UN'});
+  run('renderEstoque()');
+  assert.ok(el('estqCard').innerHTML.includes(escapado));
+  assert.match(el('estqCard').innerHTML,/disabled title="Pão protegido/);
+  assert.doesNotMatch(el('estqCard').innerHTML,/excluirItem/);
+  let chamadas = 0;
+  context.fetch = async () => { chamadas++; return {ok:true,json:async()=>({success:true})}; };
+  await run('excluirItem(btn)');
+  assert.equal(chamadas,0);
+  assert.equal(context.window._estqProds.length,1);
+
+  context.window._estqCategorias = [{id:'c"1',nome:'Produção '+nome}];
+  run('abrirNovoProduto()');
+  assert.match(el('prodCategoria').innerHTML,/value="c&quot;1"/);
+  assert.ok(el('prodCategoria').innerHTML.includes(escapado));
+  assert.equal(el('prodTipo').value,'NORMAL');
   el('prodNome').value = 'Produto novo';
-  el('prodCategoria').selectedOptions = [{ value: 'c', dataset: { nome: 'Geral' } }];
+  el('prodCategoria').value = 'c"1';
   el('prodUnidade').value = 'UN'; el('prodBarras').value = '789';
+  el('prodTipo').value = 'inválido';
+  await run('salvarNovoProduto()');
+  assert.equal(chamadas,0);
+  const opcoes = html.match(/<select id="prodTipo">([\s\S]*?)<\/select>/)[1];
+  for (const tipo of ['NORMAL','PRODUCAO','PAO_FRANCES']){
+    assert.ok(opcoes.includes('value="'+tipo+'"'));
+    el('prodTipo').value = tipo;
+    let pedido;
+    context.fetch = async (url,req) => {
+      pedido = JSON.parse(req.body);
+      return {ok:true,json:async()=>({})};
+    };
+    await run('salvarNovoProduto()');
+    assert.equal(pedido.p_tipo,tipo);
+    assert.equal(pedido.p_categoria_id,'c"1');
+    assert.match(el('prodErr').textContent,/não confirmou/);
+  }
   reply({ code: '23505', message: 'Cadastro recusado' }, false);
   await run('salvarNovoProduto()');
   assert.equal(el('prodSalvar').disabled, false);
@@ -137,6 +181,8 @@ async function main() {
   await paoA;
   assert.match(el('paoLista').innerHTML, /Pao loja B/);
   assert.match(el('paoResumo').innerHTML, /2,00/);
+  assert.match(el('paoResumo').innerHTML, /Sem base/);
+  assert.match(el('paoLista').innerHTML, /<span>Base<\/span><b>—<\/b>/);
 
   const detalheA = run("abrirVendaDetalhe('A')");
   run('fecharVendaModal()');
@@ -147,6 +193,24 @@ async function main() {
   await detalheA;
   assert.match(el('vendaModalBody').innerHTML, /Loja B/);
   assert.doesNotMatch(el('vendaModalBody').innerHTML, /Loja A/);
+
+  reply({linhas:[{produto:nome,loja:nome,baseEm:'2026-12-28T08:00:00',base:30,
+    vendido:10,esperado:20,saldoAtual:18,diferenca:-2,valorDiferenca:-100,receitaNoDia:500}]});
+  await run('carregarPao()');
+  assert.match(el('paoLista').innerHTML,/2 abaixo/);
+  assert.match(el('paoLista').innerHTML,/<span>No sistema<\/span><b>18<\/b>/);
+  assert.doesNotMatch(el('paoLista').innerHTML,/Enviado|No balcão|Faltou|<especial>/);
+  assert.match(el('paoResumo').innerHTML,/Estimativa de .*1,00/);
+  el('vendaLoja').value = '';
+  reply({vendas:[{id:'id"1',loja:nome,status:'APROVADO',total_centavos:500}]});
+  await run('carregarVendas()');
+  assert.match(el('vendaLista').innerHTML,/data-venda="id&quot;1"/);
+  reply({loja:nome,itens:[{nome}],total_centavos:500});
+  await run("abrirVendaDetalhe('A')");
+  for(const id of ['paoLista','vendaLista','vendaModalBody']){
+    assert.ok(el(id).innerHTML.includes(escapado));
+    assert.doesNotMatch(el(id).innerHTML,/<especial>/);
+  }
 
   const agora = '2026-12-28T20:00:00Z';
   const caixa = { terminal:'<img onerror=alert(1)>', versao:'1.1.19', vendas:0, movimentos:0,
@@ -225,6 +289,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: erros HTTP/rede/JSON, escritas, botoes, estoque, corrida de lojas, caixas, totais e cache OK.');
+  console.log('Painel: respostas, estoque, tipo e proteção de pão, nomes, conferência, lojas, caixas, totais e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

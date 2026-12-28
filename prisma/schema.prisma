@@ -196,6 +196,8 @@ model OwnerStockAdjustment {
   storeId   String
   productId String
   quantity  Float
+  /// Quantidade acrescentada por Somar desde a 1.1.21. Nula nas contagens e registros anteriores.
+  quantityAdded Float?
   minStock  Float?
   createdAt DateTime @default(now())
   createdBy String?
