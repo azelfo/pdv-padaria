@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using PdvPadaria.Models;
@@ -7,8 +8,52 @@ using PdvPadaria.Services;
 
 partial class Program
 {
+    static async Task EstoqueComHistorico(ServidorLocal servidor)
+    {
+        Configurar(servidor);
+        var db = Banco();
+        using var sync = new SyncService(db, new Sessao("u", "CAIXA", "a", "t"));
+        db.Insert(new Product { Id = "antigo", TenantId = "t", Active = false, LocalStockQuantity = 7 });
+        db.Insert(new Sale { Id = "v", StoreId = "a", TenantId = "t", IsSynced = true });
+        db.Insert(new SaleItem { Id = "i", SaleId = "v", ProductId = "antigo", Quantity = 2 });
+        db.Insert(new StockMovement { Id = "m", SaleId = "v", ProductId = "antigo", StoreId = "a",
+            TenantId = "t", Quantity = 2, IsSynced = true });
+
+        var dados = Cadastros();
+        dados.OwnerAdjustments!.Clear();
+        dados.Revisao = "v1";
+        dados.Products!.Add(new Product { Id = "novo", TenantId = "t", Active = true });
+        await Puxar(servidor, sync, dados);
+        db.Execute("UPDATE Product SET LocalStockQuantity = 9 WHERE Id = 'novo'");
+
+        foreach (var confirmados in new[] { 1, 2 })
+        {
+            var envio = sync.PushStockSnapshotAsync("t", "a");
+            var req = await servidor.Receber();
+            var json = JObject.Parse(await new StreamReader(req.Request.InputStream).ReadToEndAsync());
+            var saldos = json["p_payload"]!["stock"]!.ToDictionary(s => (string)s["productId"]!, s => (double)s["quantity"]!);
+            Checa(saldos.Count == 2 && !saldos.ContainsKey("antigo"), "inativo só do histórico fica fora do envio");
+            Checa(saldos["p"] == 50 && saldos["novo"] == 9, "envia ativo existente e ativo sem StoreProduct");
+            await ServidorLocal.Responder(req, $"{{\"stock\":{confirmados}}}");
+            Checa(await envio == (confirmados == 2), "exige confirmação de todos os saldos enviados");
+        }
+        Checa(db.Find<Product>("antigo") is { Active: false, LocalStockQuantity: 7 }
+            && db.Find<Sale>("v").IsSynced && db.Find<SaleItem>("i").ProductId == "antigo"
+            && db.Find<StockMovement>("m").ProductId == "antigo", "preserva produto, venda, item e movimento antigos");
+
+        dados.Revisao = "v2";
+        dados.StoreProducts![0].Quantity = 50;
+        dados.StoreProducts.Add(new StoreProductDto { ProductId = "novo", StoreId = "a", Quantity = 9 });
+        await Puxar(servidor, sync, dados);
+        db.Insert(new Product { Id = "ativo-local", TenantId = "t", Active = true, LocalStockQuantity = 3 });
+        var divergencia = sync.PushStockSnapshotAsync("t", "a");
+        await ServidorLocal.Responder(await servidor.Receber(), "{\"stock\":0}");
+        Checa(!await divergencia, "ativo ausente do catálogo continua exigindo confirmação");
+    }
+
     static async Task Monitoramento(ServidorLocal servidor)
     {
+        await EstoqueComHistorico(servidor);
         Configurar(servidor);
         var db = Banco();
         var sessao = new Sessao("u", "CAIXA", "a", "t");
@@ -42,8 +87,9 @@ partial class Program
         cadastros.Revisao = "v1";
         cadastros.OwnerAdjustments!.Clear();
         cadastros.StoreProducts![0].Quantity = 50;
+        db.Insert(new Product { Id = "legado", TenantId = "t", Active = false });
         await Puxar(servidor, sync, cadastros);
-        Checa(await sync.PushStockSnapshotAsync("t","a").WaitAsync(TimeSpan.FromSeconds(1)), "estoque igual não gera requisição");
+        Checa(await sync.PushStockSnapshotAsync("t","a").WaitAsync(TimeSpan.FromSeconds(1)), "inativo local não força envio com estoque igual");
         using var proximo = new SyncService(db, sessao);
         var pull = proximo.PullUpdatesAsync("t","a");
         req = await servidor.Receber();
@@ -56,7 +102,8 @@ partial class Program
         envio = proximo.PushStockSnapshotAsync("t","a");
         req = await servidor.Receber();
         json = JObject.Parse(await new StreamReader(req.Request.InputStream).ReadToEndAsync());
-        Checa((int)json["p_payload"]!["stock"]![0]!["quantity"]! == 48, "mantém saldo absoluto");
+        Checa(json["p_payload"]!["stock"]!.Count() == 1 &&
+            (int)json["p_payload"]!["stock"]![0]!["quantity"]! == 48, "revisão em cache envia apenas o saldo ativo alterado");
         await ServidorLocal.Responder(req, "{\"stock\":0}");
         Checa(!await envio, "estoque parcialmente confirmado é falha");
         envio = proximo.PushStockSnapshotAsync("t","a");

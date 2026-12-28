@@ -327,6 +327,12 @@ namespace PdvPadaria.Services
                 var products = _dbConnection.Table<Product>()
                     .Where(p => p.TenantId == tenantId)
                     .ToList();
+                // Um produto inativo pode sobreviver só no histórico local. A RPC não aceita esse ID.
+                if (Sessao.CadastrosAplicados?.Products is List<Product> catalogo)
+                {
+                    var ids = new HashSet<string>(catalogo.Select(p => p.Id));
+                    products.RemoveAll(p => !p.Active && !ids.Contains(p.Id));
+                }
                 if (products.Count == 0) return true;
 
                 // Um caixa ocioso não deve desfazer uma atualização de outro terminal desta loja.
