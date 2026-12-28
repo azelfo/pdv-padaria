@@ -39,6 +39,10 @@ partial class Program
             db.Execute("DROP TRIGGER falha");
             Checa(await EnviarVenda(sync) && sync.LerFila().Vazia, "histórico enviado");
             Checa(!sync.PodeTrocarDeLoja("b").Ok, "bloqueia troca mesmo antes da tentativa de publicar saldo");
+            var dados = Cadastros();
+            dados.OwnerAdjustments!.Clear();
+            dados.StoreProducts![0].Quantity = 50;
+            await Puxar(servidor, sync, dados);
             var foto = sync.PushStockSnapshotAsync("t", "a");
             await ServidorLocal.Responder(await servidor.Receber(), "{\"error\":\"recusado\",\"stock\":1}");
             Checa(!await foto && !sync.PodeTrocarDeLoja("b").Ok, "falha da foto mantém o bloqueio");
@@ -62,6 +66,9 @@ partial class Program
 
         var memoria = Banco();
         using var caixa = Abrir(memoria);
+        var inicial = Cadastros();
+        inicial.OwnerAdjustments!.Clear();
+        await Puxar(servidor, caixa, inicial);
         var anterior = caixa.PushStockSnapshotAsync("t", "a");
         var primeira = await servidor.Receber();
         Checa(!caixa.PodeTrocarDeLoja("b").Ok, "foto avulsa já bloqueia troca durante a requisição");

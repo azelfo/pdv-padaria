@@ -31,6 +31,13 @@ async function main() {
     await db.exec(reposicao);
     await db.exec(testesReposicao);
     console.log('OK: reposição, saldos anteriores, isolamento por loja e rede, permissões e proteção de pão.');
+    const [base, casos] = sql('testes_producao.sql').split('-- APLICAR PRODUCAO');
+    const producao = sql('../docs/producao.sql');
+    await db.exec(base);
+    await db.exec(producao);
+    await db.exec(producao);
+    await db.exec(casos);
+    console.log('OK: produção, mestre, distribuição entre lojas, repetição e conflito de saldo.');
   } finally { await db.close(); }
 }
 main().catch(e => {

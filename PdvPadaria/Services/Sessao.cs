@@ -53,6 +53,7 @@ namespace PdvPadaria.Services
         }
 
         public bool EhDono => string.Equals(Papel, "DONO", StringComparison.OrdinalIgnoreCase);
+        public bool EhPadeiroMestre => string.Equals(Papel, "MESTRE", StringComparison.Ordinal);
         public bool PodeGerirLoja => EhDono || string.Equals(Papel, "GERENTE", StringComparison.OrdinalIgnoreCase);
 
         public void GarantirAtiva()

@@ -1,4 +1,4 @@
-const CACHE = 'padaria-v15';
+const CACHE = 'padaria-v16';
 const CORE = ['./', './index.html', './manifest.json', './logo.png'];
 
 self.addEventListener('install', e => {

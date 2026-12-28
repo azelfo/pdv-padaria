@@ -45,7 +45,8 @@ body{background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
   display:flex;align-items:center;justify-content:space-between;gap:12px;
 }
 .brand-logo{height:52px;width:auto;border-radius:8px}
-.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:1px}
+.header-right{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
+#oi{max-width:100%;overflow-wrap:anywhere;text-align:right}
 
 /* -------- WRAP -------- */
 .wrap{max-width:760px;margin:0 auto;padding:16px 16px calc(var(--tab-h) + var(--sb) + 20px)}
@@ -131,7 +132,7 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
   padding-bottom:var(--sb);
 }
 .tab-btn{
-  flex:1;padding:8px;background:none;color:var(--muted);
+  flex:1;min-width:0;padding:8px 2px;background:none;color:var(--muted);
   font-size:11px;font-weight:600;border-radius:0;
   display:flex;flex-direction:column;align-items:center;gap:3px;
   height:var(--tab-h);
@@ -140,7 +141,35 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 .tab-btn.on{color:var(--accent)}
 .tab-pane{display:none}
 .tab-pane.on{display:block}
-@media(max-width:360px){.tab-btn{padding-inline:3px}}
+@media(max-width:360px){.tab-btn{font-size:10px}}
+
+/* -------- PRODUÇÃO -------- */
+#tab-producao{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#tab-producao fieldset{min-width:0;border:0}
+#tab-producao h3,#prCadastro summary{font-size:16px;margin-bottom:10px;font-weight:600}
+#tab-producao .muted{font-size:13px;line-height:1.5}
+#tab-producao select{appearance:auto;-webkit-appearance:menulist}
+#tab-producao .periods{gap:5px}
+#tab-producao .periods button{padding-inline:4px}
+#tab-producao .periods button.on{color:var(--accent);background:var(--card2);border-color:var(--accent)}
+#tab-producao .err,#tab-producao .ok{margin-bottom:12px}
+#tab-producao .pr-linha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 0}
+#tab-producao .pr-linha + .pr-linha{border-top:1px solid var(--line)}
+#tab-producao .pr-linha:last-child{padding-bottom:0}
+#tab-producao .pr-linha strong{flex-shrink:0}
+#prDestinos label{margin:0;color:var(--text);font-size:15px}
+#prDestinos input{width:42%;max-width:145px;flex-shrink:0;text-align:right}
+.pr-saldo{margin:12px 0 16px;padding:12px;background:var(--card2);border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pr-saldo strong,#prCadastro summary{color:var(--accent)}
+#prTotal{margin-top:14px;font-size:15px;font-weight:600;line-height:1.5}
+#prTotal.excesso,#prRemover{color:var(--red-soft)}
+#prSalvar{margin-top:10px}
+#prCadastro summary{cursor:pointer;margin-bottom:0}
+#prCadastro[open] summary{margin-bottom:10px}
+#prDia{min-width:0;flex:1}
+#prResumo h3:not(:first-child){border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
+#prHistorico .pr-linha{align-items:start}
+@media(max-width:360px){#tab-producao .card{padding:12px}}
 
 /* -------- CAIXAS -------- */
 .caixas-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -281,9 +310,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 <div id="loginWrap">
   <img src="logo.png" alt="Padaria Venâncio" class="brand-logo" />
   <div id="loginCard">
-    <label>E-mail do dono</label>
-    <input id="email" type="email" placeholder="dono@padaria.com" autocomplete="username" value="dono@padaria.com" />
-    <label>Senha</label>
+    <label for="email">E-mail</label>
+    <input id="email" type="email" placeholder="Seu e-mail de acesso" autocomplete="username" />
+    <label for="senha">Senha</label>
     <input id="senha" type="password" placeholder="sua senha" autocomplete="current-password" />
     <button id="entrarBtn" class="btn-primary">Entrar</button>
     <div id="loginErr" class="err hidden"></div>
@@ -337,6 +366,89 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 
       <div id="dashErr" class="err hidden"></div>
       <div class="sub" id="atualizado"></div>
+    </div>
+
+    <!-- ABA: PRODUÇÃO -->
+    <div id="tab-producao" class="tab-pane">
+      <div class="caixas-head">
+        <div><h2>Produção</h2><div class="muted" id="prOrigem"></div></div>
+        <button class="btn-sm" id="prAtualizar">Atualizar</button>
+      </div>
+      <div id="prStatus" role="status"></div>
+      <fieldset id="prPainel" class="hidden">
+        <div class="periods" role="group" aria-label="Produção">
+          <button id="prAbaLancar" aria-pressed="true" class="on">Lançar</button>
+          <button id="prAbaResumo" aria-pressed="false">Resumo</button>
+          <button id="prAbaEquipe" aria-pressed="false" class="hidden">Equipe</button>
+        </div>
+
+        <div id="prLancar" class="card">
+          <label for="prProduto">Produto</label>
+          <select id="prProduto"></select>
+          <div id="prLancamento" class="hidden">
+            <div class="pr-saldo"><span class="muted">Saldo na produção</span><strong id="prSaldo"></strong></div>
+            <div class="periods" role="group" aria-label="Tipo de lançamento">
+              <button id="prFornada" aria-pressed="true" class="on">Nova fornada</button>
+              <button id="prExpedicao" aria-pressed="false">Distribuir</button>
+            </div>
+            <div id="prProduzir">
+              <label for="prQtd" id="prQtdRotulo">Quantidade produzida</label>
+              <input id="prQtd" inputmode="numeric" placeholder="0" autocomplete="off" />
+            </div>
+            <div id="prEnviar" class="hidden">
+              <p class="muted" id="prInstrucao"></p>
+              <div id="prDestinos"></div>
+              <p class="muted">Antes do primeiro envio, atualize todos os caixas para a versão 1.1.22 ou posterior para preservar as vendas offline.</p>
+              <p class="muted">O envio atualiza o estoque das lojas sem exigir confirmação de recebimento.</p>
+            </div>
+            <div id="prTotal" aria-live="polite"></div>
+            <button class="btn-primary" id="prSalvar" disabled>Registrar fornada</button>
+          </div>
+          <div id="prAviso" role="status"></div>
+        </div>
+
+        <div id="prResumo" class="hidden">
+          <div class="card">
+            <label for="prDia">Dia dos registros (horário de Brasília)</label>
+            <div class="pr-linha">
+              <input id="prDia" type="date" />
+              <button class="btn-sm" id="prHoje">Hoje</button>
+            </div>
+          </div>
+          <div id="prPorProduto" class="card"></div>
+          <div id="prPorLoja" class="card"></div>
+          <div class="card">
+            <h3>Histórico do dia</h3>
+            <div id="prHistorico"></div>
+          </div>
+        </div>
+
+        <div id="prEquipe" class="hidden">
+          <div class="card">
+            <h3>Padeiro mestre</h3>
+            <p id="prMestre"></p>
+            <button id="prRemover" class="link">Remover permissão</button>
+            <p class="muted">Apenas um funcionário pode registrar fornadas e envios junto com o proprietário.</p>
+            <label for="prFuncionario">Funcionário</label>
+            <select id="prFuncionario"></select>
+            <button id="prIndicar" class="btn-primary">Definir padeiro mestre</button>
+          </div>
+          <details id="prCadastro" class="card">
+            <summary>Cadastrar funcionário</summary>
+            <p class="muted">O funcionário terá acesso de atendente ao caixa da loja escolhida. Para liberar a produção, defina-o como padeiro mestre.</p>
+            <label for="prNome">Nome</label>
+            <input id="prNome" minlength="2" maxlength="100" autocomplete="off" />
+            <label for="prEmail">E-mail de acesso</label>
+            <input id="prEmail" type="email" maxlength="254" autocomplete="off" />
+            <label for="prSenha">Senha inicial (mínimo de 10 caracteres)</label>
+            <input id="prSenha" type="password" autocomplete="new-password" />
+            <label for="prLoja">Loja do funcionário</label>
+            <select id="prLoja"></select>
+            <button class="btn-primary" id="prCriar">Cadastrar atendente</button>
+          </details>
+          <div id="prEquipeAviso" role="status"></div>
+        </div>
+      </fieldset>
     </div>
 
     <!-- ABA: CAIXAS -->
@@ -436,9 +548,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 
   </div>
 
-  <nav class="bottom-tabs">
+  <nav class="bottom-tabs" id="abasRede" aria-label="Seções da rede">
     <button class="tab-btn on" data-tab="dashboard">
-      <span class="tab-icon">📊</span>Dashboard
+      <span class="tab-icon">📊</span>Início
     </button>
     <button class="tab-btn" data-tab="vendas">
       <span class="tab-icon">🧾</span>Vendas
@@ -448,6 +560,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
     </button>
     <button class="tab-btn" data-tab="estoque">
       <span class="tab-icon">📦</span>Estoque
+    </button>
+    <button class="tab-btn hidden" data-tab="producao" id="abaProducao">
+      <span class="tab-icon" aria-hidden="true">🥐</span>Produção
     </button>
     <button class="tab-btn" data-tab="caixas">
       <span class="tab-icon" aria-hidden="true">🖥️</span>Caixas
@@ -516,6 +631,7 @@ const SUPABASE_URL = "https://aezwtbzyremthqdkldzl.supabase.co";
 const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFlend0Ynp5cmVtdGhxZGtsZHpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE0NDI4NjEsImV4cCI6MjA5NzAxODg2MX0.kShlLQFGG8PeMpBPbB0Lfbu4bbB-pMdqNO-yOWej1us";
 
 let creds = { email:"", senha:"" };
+let somenteProducao = false;
 let lojasList = [];
 // Estado de período por aba: dias = 0|7|30|'custom'; de/ate só usados no custom (datetime-local).
 let dashPeriodo  = { dias:0, de:null, ate:null };
@@ -531,6 +647,7 @@ function textoHtml(s){
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 async function rpc(fn, body, signal){
+  if(somenteProducao && !['get_producao','registrar_producao'].includes(fn)) return {error:'forbidden'};
   try{
     const r = await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn, {
       method:"POST",
@@ -570,7 +687,7 @@ async function buscar(){
   const p = calcPeriodo(dashPeriodo);
   if(!p) throw new Error("Selecione as datas De e Até.");
   const data = await rpc('get_dashboard_rede', { p_email:creds.email, p_password:creds.senha, p_from:p.de, p_to:p.ate });
-  if(data.error){ throw new Error(data.error==='invalid_credentials'?"E-mail ou senha inválidos":data.error==='forbidden'?"Sem acesso ao painel":data.error); }
+  if(data.error) throw Object.assign(new Error(data.error==='invalid_credentials'?"E-mail ou senha inválidos":data.error==='forbidden'?"Sem acesso ao painel":data.error), {codigo:data.error});
   return data;
 }
 
@@ -599,9 +716,15 @@ function renderDash(d){
 }
 
 async function carregar(){
+  const sessao = creds;
   $('dashErr').classList.add('hidden');
-  try{ renderDash(await buscar()); }
-  catch(e){ $('dashErr').textContent=e.message; $('dashErr').classList.remove('hidden'); }
+  try{
+    const d = await buscar();
+    if(sessao===creds) renderDash(d);
+  }catch(e){
+    if(sessao!==creds) return;
+    $('dashErr').textContent=e.message; $('dashErr').classList.remove('hidden');
+  }
 }
 
 // ---- Caixas: o horário de referência é da nuvem, não do celular. ----
@@ -686,6 +809,318 @@ async function carregarCaixas(){
 $('caixasReload').onclick = carregarCaixas;
 document.addEventListener('visibilitychange',carregarCaixas);
 setInterval(carregarCaixas,60000);
+
+// ---- Produção: saldo atual da origem e registros do dia selecionado ----
+const diaBrasilia = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'}).format(new Date());
+const horaProducao = new Intl.DateTimeFormat('pt-BR', {timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit'});
+let producao = null;
+let acaoProducao = 'FORNADA';
+const tentativasProducao = new Map();
+
+function erroProducao(codigo){
+  const mensagens = {
+    invalid_credentials:'E-mail ou senha inválidos.', forbidden:'Sem acesso à produção.',
+    origin_not_found:'A loja de produção não foi configurada.',
+    invalid_payload:'Confira os dados preenchidos.', insufficient_stock:'Saldo insuficiente. Atualize o saldo antes de enviar.',
+    product_not_found:'Produto indisponível. Atualize a lista.', store_not_found:'Loja indisponível. Atualize a lista.',
+    user_not_found:'Funcionário indisponível. Atualize a equipe.', email_unavailable:'Este e-mail já está em uso.',
+    invalid_password:'Use no mínimo 10 caracteres e no máximo 72 bytes na senha.',
+    operation_conflict:'Conflito de lançamento. Confira o histórico antes de continuar.',
+    master_changed:'O padeiro mestre mudou. Atualize a equipe antes de continuar.'
+  };
+  return Object.hasOwn(mensagens,codigo) ? mensagens[codigo] : '';
+}
+function avisoPr(id, texto='', ok=false){
+  $(id).textContent = texto;
+  $(id).className = !texto ? '' : ok ? 'ok' : 'err';
+}
+function botaoPr(id, selecionado){
+  $(id).classList.toggle('on',selecionado);
+  $(id).setAttribute('aria-pressed',String(selecionado));
+}
+function secaoPr(secao){
+  if(secao==='Equipe' && producao?.perfil!=='DONO') return;
+  for(const nome of ['Lancar','Resumo','Equipe']){
+    botaoPr('prAba'+nome,secao===nome);
+    $('pr'+nome).classList.toggle('hidden',secao!==nome);
+  }
+  if(secao!=='Equipe') $('prSenha').value = '';
+}
+function limparProducao(){
+  producao = null;
+  acaoProducao = 'FORNADA';
+  tentativasProducao.clear();
+  $('prPainel').classList.add('hidden');
+  $('prPainel').disabled = $('prAtualizar').disabled = false;
+  $('prAtualizar').textContent = 'Atualizar';
+  $('abaProducao').classList.add('hidden');
+  $('prAbaEquipe').classList.add('hidden');
+  $('prCadastro').open = false;
+  for(const id of ['prNome','prEmail','prSenha','prDia','prQtd']) $(id).value = '';
+  for(const id of ['prFuncionario','prLoja','prProduto','prDestinos','prPorLoja','prPorProduto','prHistorico']) $(id).innerHTML = '';
+  for(const id of ['prOrigem','prMestre','prSaldo','prTotal']) $(id).textContent = '';
+  for(const id of ['prStatus','prAviso','prEquipeAviso']) avisoPr(id);
+  secaoPr('Lancar');
+}
+function opcoesPr(lista, rotulo, titulo){
+  return `<option value="">${titulo}</option>`+lista.map(x=>
+    `<option value="${textoHtml(x.id)}">${textoHtml(rotulo(x))}</option>`).join('');
+}
+function produtoPr(){
+  return producao?.produtos.find(p=>p.id===$('prProduto').value);
+}
+function quantiaPr(valor,unidade){
+  return fmtQtd(valor)+' '+unidade;
+}
+function mostrarAcaoPr(acao, limpar=true){
+  acaoProducao = acao;
+  const p = produtoPr();
+  const fornada = acao==='FORNADA';
+  $('prLancamento').classList.toggle('hidden',!p);
+  if(limpar){
+    avisoPr('prAviso');
+    $('prQtd').value = '';
+    producao.lojas.forEach((_,i)=>$('prDestino'+i).value='');
+  }
+  if(!p) return;
+  botaoPr('prFornada',fornada);
+  botaoPr('prExpedicao',!fornada);
+  $('prProduzir').classList.toggle('hidden',!fornada);
+  $('prEnviar').classList.toggle('hidden',fornada);
+  $('prSaldo').textContent = quantiaPr(p.saldo,p.unidade);
+  $('prQtdRotulo').textContent = 'Quantidade produzida ('+p.unidade+')';
+  $('prInstrucao').textContent = producao.lojas.length
+    ? `Quantidade em ${p.unidade} por loja. Deixe em branco as lojas sem envio.`
+    : 'Nenhuma loja disponível para receber.';
+  $('prQtd').inputMode = p.unidade==='KG' ? 'decimal' : 'numeric';
+  producao.lojas.forEach((_,i)=>$('prDestino'+i).inputMode=$('prQtd').inputMode);
+  $('prSalvar').textContent = fornada ? 'Registrar fornada' : 'Registrar envio';
+  calcularPr();
+}
+// Usa milésimos para somar pesos e comparar o envio com o saldo sem erro de arredondamento.
+function calcularPr(){
+  const p = produtoPr();
+  if(!p) return;
+  const fornada = acaoProducao==='FORNADA';
+  const kg = p.unidade==='KG';
+  const itens = [];
+  let total = 0, erro = '';
+  for(const [i,loja] of (fornada ? [null] : producao.lojas).entries()){
+    const valor = $(fornada ? 'prQtd' : 'prDestino'+i).value.trim().replace(',','.');
+    if(!valor) continue;
+    const quantidade = Number(valor);
+    if(!(kg ? /^\d+(\.\d{1,3})?$/ : /^\d+$/).test(valor) || quantidade>1000000){
+      erro = kg ? 'Use até 3 casas decimais e no máximo 1.000.000 kg.' : 'Use números inteiros até 1.000.000.';
+      break;
+    }
+    if(!quantidade) continue;
+    total += Math.round(quantidade*1000);
+    itens.push(fornada ? {quantidade} : {lojaId:loja.id,quantidade});
+  }
+  const saldo = (Math.round(p.saldo*1000)+(fornada ? total : -total))/1000;
+  const qtd = n=>quantiaPr(n,p.unidade);
+  if(!erro && !fornada && saldo<0) erro = `Faltam ${qtd(-saldo)} para enviar ${qtd(total/1000)}.`;
+  $('prTotal').classList.toggle('excesso',!!erro);
+  $('prTotal').textContent = erro || (fornada
+    ? total ? 'Saldo após a fornada · '+qtd(saldo) : ''
+    : `Enviar ${qtd(total/1000)} · Restam ${qtd(saldo)}`);
+  $('prSalvar').disabled = !!erro || !total;
+  // Uma loja renomeada pode mudar de posição na lista entre duas tentativas.
+  if(!fornada) itens.sort((a,b)=>a.lojaId.localeCompare(b.lojaId));
+  if(!erro && total) return {p_produto_id:p.id,p_acao:acaoProducao,p_itens:itens};
+}
+
+function resumoPr(registros){
+  const produtos = new Map(), lojas = new Map();
+  for(const r of registros){
+    if(!produtos.has(r.produtoId)) produtos.set(r.produtoId,{nome:r.produto,unidade:r.unidade,feito:0,enviado:0});
+    const p = produtos.get(r.produtoId);
+    if(r.acao==='FORNADA'){
+      p.feito += r.quantidade;
+    }else{
+      p.enviado += r.quantidade;
+      if(!lojas.has(r.destinoId)) lojas.set(r.destinoId,{nome:r.destino,itens:new Map()});
+      const itens = lojas.get(r.destinoId).itens;
+      itens.set(r.produtoId,(itens.get(r.produtoId)||0)+r.quantidade);
+    }
+  }
+  const vazio = texto=>`<p class="muted">${texto}</p>`;
+  const qtd = (n,p)=>textoHtml(quantiaPr(n,p.unidade));
+  $('prPorProduto').innerHTML = '<h3>Por produto</h3>'+([...produtos.values()].map(p=>`
+    <div class="pr-linha"><div>${textoHtml(p.nome)}
+      <div class="muted">Produzido · ${qtd(p.feito,p)} &nbsp; Enviado · ${qtd(p.enviado,p)}</div>
+    </div></div>`).join('') || vazio('Nenhuma movimentação neste dia.'));
+  $('prPorLoja').innerHTML = '<h3>Envios por loja</h3>'+([...lojas.values()].map(l=>`
+    <div class="pr-linha"><div><strong>${textoHtml(l.nome)}</strong>
+      ${[...l.itens].map(([id,n])=>`<div class="muted">${textoHtml(produtos.get(id).nome)} · ${qtd(n,produtos.get(id))}</div>`).join('')}
+    </div></div>`).join('') || vazio('Nenhum envio neste dia.'));
+  $('prHistorico').innerHTML = [...registros].sort((a,b)=>Date.parse(b.criadoEm)-Date.parse(a.criadoEm)).map(r=>`
+    <div class="pr-linha"><div>${textoHtml(r.produto)}
+      <div class="muted">${r.acao==='FORNADA' ? 'Fornada' : 'Envio para '+textoHtml(r.destino)}</div>
+      <div class="muted">${horaProducao.format(Date.parse(r.criadoEm))} · ${textoHtml(r.autor)}</div>
+    </div><strong>${qtd(r.quantidade,r)}</strong></div>`).join('') || vazio('Nenhum registro neste dia.');
+}
+
+function equipePr(d){
+  const mestre = d.funcionarios.find(f=>f.mestre);
+  $('prMestre').textContent = mestre ? `${mestre.nome} · ${mestre.email}` : 'Nenhum padeiro mestre definido.';
+  $('prRemover').classList.toggle('hidden',!mestre);
+  $('prIndicar').textContent = mestre ? 'Substituir padeiro mestre' : 'Definir padeiro mestre';
+  $('prIndicar').disabled = true;
+  $('prFuncionario').innerHTML = '<option value="">Selecione um funcionário</option>'+d.funcionarios.map(f=>{
+    const tipo = f.individual!==true ? 'Conta da loja' : f.mestre ? 'Mestre atual' : f.email;
+    return `<option value="${textoHtml(f.id)}" ${f.individual===true && !f.mestre ? '' : 'disabled'}>${textoHtml(f.nome)} · ${textoHtml(f.loja)} · ${textoHtml(tipo)}</option>`;
+  }).join('');
+  const loja = $('prLoja').value;
+  $('prLoja').innerHTML = opcoesPr([d.origem,...d.lojas],l=>l.nome,'Selecione a loja');
+  $('prLoja').value = loja;
+}
+function renderProducao(d){
+  // Um novo filtro de data não deve trocar as lojas das quantidades ainda em edição.
+  const rascunho = new Map((producao?.lojas||[]).map((l,i)=>[l.id,$('prDestino'+i).value]));
+  const anterior = produtoPr();
+  producao = d;
+  $('prOrigem').textContent = d.origem.nome;
+  $('prDia').value = d.dia;
+  $('prDia').max = diaBrasilia();
+  $('prProduto').innerHTML = opcoesPr(d.produtos,p=>p.nome+' · '+p.unidade,
+    d.produtos.length ? 'Selecione um produto' : 'Nenhum produto de produção');
+  $('prProduto').value = anterior?.id || '';
+  $('prDestinos').innerHTML = d.lojas.map((l,i)=>`
+    <label class="pr-linha">${textoHtml(l.nome)}<input id="prDestino${i}" placeholder="0" autocomplete="off" /></label>`).join('');
+  d.lojas.forEach((l,i)=>$('prDestino'+i).value=rascunho.get(l.id)||'');
+  mostrarAcaoPr(acaoProducao,anterior?.unidade!==produtoPr()?.unidade);
+  resumoPr(d.registros);
+  $('prAbaEquipe').classList.toggle('hidden',d.perfil!=='DONO');
+  if(d.perfil==='DONO') equipePr(d);
+  $('prPainel').classList.remove('hidden');
+}
+async function rpcPr(fn,params){
+  const controle = new AbortController();
+  const prazo = setTimeout(()=>controle.abort(),20000);
+  try{
+    return await rpc(fn,{p_email:creds.email,p_password:creds.senha,...params},controle.signal);
+  }finally{
+    clearTimeout(prazo);
+  }
+}
+async function consultarProducao(dia){
+  const d = await rpcPr('get_producao',{p_dia:dia});
+  if(d.error) return d;
+  const identificado = x=>typeof x?.id==='string' && x.id && typeof x.nome==='string';
+  if(!['MESTRE','DONO'].includes(d.perfil) || !identificado(d.origem) || d.dia!==dia ||
+     !Array.isArray(d.produtos) || !d.produtos.every(p=>identificado(p) && p.unidade && Number.isFinite(p.saldo)) ||
+     !Array.isArray(d.lojas) || !d.lojas.every(identificado) ||
+     !Array.isArray(d.registros) || !d.registros.every(r=>['FORNADA','EXPEDICAO'].includes(r?.acao) &&
+       Number.isFinite(r.quantidade) && Number.isFinite(Date.parse(r.criadoEm))) ||
+     d.perfil==='DONO' && (!Array.isArray(d.funcionarios) || !d.funcionarios.every(identificado))) return {error:'resposta_invalida'};
+  return d;
+}
+function acessoRevogadoPr(erro){
+  if(!['forbidden','invalid_credentials'].includes(erro)) return false;
+  $('sairBtn').onclick();
+  $('loginErr').textContent = 'Seu acesso mudou. Entre novamente.';
+  $('loginErr').classList.remove('hidden');
+  return true;
+}
+async function executarPr(operacao){
+  if($('prPainel').disabled || !creds.email) return;
+  const sessao = creds;
+  $('prPainel').disabled = $('prAtualizar').disabled = true;
+  $('prAtualizar').textContent = 'Aguarde…';
+  avisoPr('prStatus');
+  try{
+    if(operacao && !await operacao(sessao)) return;
+    if(sessao!==creds) return;
+    const d = await consultarProducao($('prDia').value || diaBrasilia());
+    if(sessao!==creds || acessoRevogadoPr(d.error)) return;
+    if(!d.error && d.perfil!==(somenteProducao?'MESTRE':'DONO')){
+      acessoRevogadoPr('forbidden');
+      return;
+    }
+    if(d.error){
+      $('prDia').value = producao?.dia || '';
+      avisoPr('prStatus',erroProducao(d.error)||'Não foi possível atualizar os dados. Tente atualizar novamente.');
+      return;
+    }
+    renderProducao(d);
+  }finally{
+    if(sessao===creds){
+      $('prPainel').disabled = $('prAtualizar').disabled = false;
+      $('prAtualizar').textContent = 'Atualizar';
+    }
+  }
+}
+async function registrarPr(sessao){
+  const dados = calcularPr();
+  if(!dados) return false;
+  // Uma resposta perdida pode significar que o servidor já lançou o lote inteiro.
+  const chave = JSON.stringify(dados);
+  const id = tentativasProducao.get(chave) || crypto.randomUUID();
+  tentativasProducao.set(chave,id);
+  avisoPr('prAviso');
+  const res = await rpcPr('registrar_producao',{...dados,p_operacao:id});
+  if(creds!==sessao || acessoRevogadoPr(res.error)) return false;
+  if(res.error || res.success!==true || res.operacao!==id || !Number.isFinite(res.saldo) || typeof res.repetida!=='boolean'){
+    avisoPr('prAviso',erroProducao(res.error)||'Sem confirmação. Repita sem mudar as quantidades para conferir este lançamento sem duplicá-lo.');
+    return false;
+  }
+  tentativasProducao.delete(chave);
+  const p = produtoPr();
+  p.saldo = res.saldo;
+  mostrarAcaoPr(acaoProducao);
+  const resultado = res.repetida ? 'Lançamento já registrado' : acaoProducao==='FORNADA' ? 'Fornada registrada' : 'Envio registrado';
+  avisoPr('prAviso',`${resultado} · ${p.nome} · Saldo ${quantiaPr(p.saldo,p.unidade)}`,true);
+  $('prDia').value = diaBrasilia();
+  return true;
+}
+async function gerirPr(acao){
+  if(producao?.perfil!=='DONO' || somenteProducao || $('prPainel').disabled) return;
+  let dados;
+  if(acao==='CRIAR'){
+    dados = {nome:$('prNome').value.trim(),email:$('prEmail').value.trim().toLowerCase(),senha:$('prSenha').value,lojaId:$('prLoja').value};
+    if([...dados.nome].length<2 || !dados.lojaId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email) || !$('prEmail').checkValidity())
+      return avisoPr('prEquipeAviso','Preencha o nome com pelo menos 2 caracteres, um e-mail válido e a loja.');
+    if([...dados.senha.trim()].length<10 || new TextEncoder().encode(dados.senha).length>72)
+      return avisoPr('prEquipeAviso',erroProducao('invalid_password'));
+  }else{
+    const atual = producao.funcionarios.find(f=>f.mestre);
+    const pessoa = acao==='REMOVER' ? atual : producao.funcionarios.find(f=>f.id===$('prFuncionario').value && f.individual===true && !f.mestre);
+    if(!pessoa) return;
+    const aviso = acao==='REMOVER' ? `Retirar a permissão de produção de ${pessoa.nome}? A conta de atendente continuará ativa.` :
+      `Definir ${pessoa.nome} (${pessoa.email}) como padeiro mestre?`+(atual ? ` ${atual.nome} perderá o acesso à produção.` : '');
+    if(!confirm(aviso)) return;
+    dados = {usuarioId:pessoa.id};
+    if(acao==='MESTRE') dados.mestreAnteriorId = atual?.id ?? null;
+  }
+  return executarPr(async sessao=>{
+    avisoPr('prEquipeAviso');
+    const res = await rpcPr('gerir_equipe_producao',{p_acao:acao,p_dados:dados});
+    if(creds!==sessao || acessoRevogadoPr(res.error)) return false;
+    if(res.error || res.success!==true || !res.usuarioId || dados.usuarioId && dados.usuarioId!==res.usuarioId){
+      avisoPr('prEquipeAviso',erroProducao(res.error)||'Sem confirmação. Atualize a equipe antes de tentar novamente.');
+      return false;
+    }
+    if(acao==='CRIAR'){
+      for(const id of ['prNome','prEmail','prSenha','prLoja']) $(id).value = '';
+      $('prCadastro').open = false;
+    }
+    avisoPr('prEquipeAviso',({CRIAR:'Atendente cadastrado.',MESTRE:'Padeiro mestre definido.',REMOVER:'Permissão removida.'})[acao],true);
+    return true;
+  });
+}
+for(const nome of ['Lancar','Resumo','Equipe']) $('prAba'+nome).onclick = ()=>secaoPr(nome);
+$('prAtualizar').onclick = $('prDia').onchange = ()=>executarPr();
+$('prHoje').onclick = ()=>{ $('prDia').value = diaBrasilia(); return executarPr(); };
+$('prProduto').onchange = ()=>mostrarAcaoPr(acaoProducao);
+$('prFornada').onclick = ()=>{ if(acaoProducao!=='FORNADA') mostrarAcaoPr('FORNADA'); };
+$('prExpedicao').onclick = ()=>{ if(acaoProducao!=='EXPEDICAO') mostrarAcaoPr('EXPEDICAO'); };
+$('prQtd').oninput = $('prDestinos').oninput = ()=>{ avisoPr('prAviso'); calcularPr(); };
+$('prSalvar').onclick = ()=>executarPr(registrarPr);
+$('prFuncionario').onchange = ()=>{ $('prIndicar').disabled = !$('prFuncionario').value; };
+$('prCriar').onclick = ()=>gerirPr('CRIAR');
+$('prIndicar').onclick = ()=>gerirPr('MESTRE');
+$('prRemover').onclick = ()=>gerirPr('REMOVER');
 
 // ---- Estoque ----
 function preencherSeletorLojas(id='estqLoja'){
@@ -900,6 +1335,7 @@ function fecharNovoProduto(){ $('prodModal').classList.add('hidden'); }
 // sequência garante que nunca repete, e o prefixo garante que nunca colide com
 // produto de fábrica (789/790).
 async function gerarCodigoInterno(){
+  const sessao = creds;
   const btn = $('prodGerarCodigo');
   const txtAnterior = btn.textContent;
   btn.disabled = true; btn.textContent = '...';
@@ -907,6 +1343,7 @@ async function gerarCodigoInterno(){
 
   const res = await rpc('gerar_codigo_interno', { p_email: creds.email, p_password: creds.senha });
 
+  if(sessao!==creds) return;
   btn.disabled = false; btn.textContent = txtAnterior;
 
   if(res.error || res.success !== true || !res.codigo){
@@ -920,6 +1357,7 @@ async function gerarCodigoInterno(){
 }
 
 async function salvarNovoProduto(){
+  const sessao = creds;
   const nome = $('prodNome').value.trim();
   if(!nome){ $('prodNome').focus(); return; }
   const catId = $('prodCategoria').value;
@@ -945,6 +1383,7 @@ async function salvarNovoProduto(){
     p_categoria_id: catId, p_codigo_barras: barras || null
   });
 
+  if(sessao!==creds) return;
   btn.disabled = false; btn.textContent = 'Cadastrar produto';
 
   if(res.error || res.success !== true){
@@ -960,6 +1399,7 @@ async function salvarNovoProduto(){
 
   fecharNovoProduto();
   await carregarEstoque(); // recarrega a lista (produto já aparece na loja atual)
+  if(sessao!==creds) return;
   // Se o código de barras já pertencia a um produto EXCLUÍDO antes, a RPC reativa
   // a linha existente (com os dados novos) em vez de criar uma duplicata.
   $('estqOk').textContent = res.reativado
@@ -971,19 +1411,47 @@ async function salvarNovoProduto(){
 
 // ---- Login ----
 $('entrarBtn').onclick = async ()=>{
-  creds.email = $('email').value.trim();
-  creds.senha = $('senha').value;
+  if($('entrarBtn').disabled || !$('dash').classList.contains('hidden')) return;
+  const sessao = creds = { email:$('email').value.trim(), senha:$('senha').value };
   $('loginErr').classList.add('hidden');
   if(!creds.email || !creds.senha){ $('loginErr').textContent="Preencha e-mail e senha."; $('loginErr').classList.remove('hidden'); return; }
   $('entrarBtn').disabled = true; $('entrarBtn').textContent = "Entrando...";
   try{
-    const d = await buscar();
+    let rede;
+    try{
+      rede = await buscar();
+    }catch(e){
+      if(e.codigo!=='forbidden') throw e;
+    }
+    if(sessao!==creds) return;
+    if(rede){
+      if(!rede.rede) throw new Error('Não foi possível carregar o painel.');
+      renderDash(rede);
+      abrirAba('dashboard');
+      // O painel da rede também aceita gerentes. Confira o perfil de produção separadamente.
+      consultarProducao(diaBrasilia()).then(d=>{
+        if(sessao!==creds) return;
+        if(d.perfil==='DONO' || d.error==='origin_not_found') $('abaProducao').classList.remove('hidden');
+      });
+    }else{
+      const d = await consultarProducao(diaBrasilia());
+      if(sessao!==creds) return;
+      if(d.error || d.perfil!=='MESTRE') throw new Error(erroProducao(d.error)||'Não foi possível confirmar o acesso ao painel.');
+      somenteProducao = true;
+      $('abasRede').classList.add('hidden');
+      abrirAba('producao',false);
+      renderProducao(d);
+    }
     $('loginWrap').classList.add('hidden');
     $('dash').classList.remove('hidden');
     $('oi').textContent = creds.email;
-    renderDash(d);
-    carregarCaixas();
+    $('senha').value = '';
   }catch(e){
+    if(sessao!==creds) return;
+    creds = {email:'',senha:''};
+    somenteProducao = false;
+    $('abasRede').classList.remove('hidden');
+    limparProducao();
     $('loginErr').textContent = e.message; $('loginErr').classList.remove('hidden');
   }finally{
     $('entrarBtn').disabled = false; $('entrarBtn').textContent = "Entrar";
@@ -991,6 +1459,10 @@ $('entrarBtn').onclick = async ()=>{
 };
 
 $('sairBtn').onclick = ()=>{
+  somenteProducao = false;
+  limparProducao();
+  $('abasRede').classList.remove('hidden');
+  abrirAba('dashboard');
   leituraCaixas?.abort();
   leituraCaixas = null;
   $('caixasReload').disabled = false;
@@ -1000,8 +1472,26 @@ $('sairBtn').onclick = ()=>{
   ++vendaRequisicao;
   ++paoRequisicao;
   fecharVendaModal();
+  fecharNovoProduto();
+  $('prodGerarCodigo').disabled = $('prodSalvar').disabled = false;
+  $('prodGerarCodigo').textContent = 'Gerar';
+  $('prodSalvar').textContent = 'Cadastrar produto';
+  for(const [aba,periodo] of [['dash',dashPeriodo],['venda',vendaPeriodo]]){
+    Object.assign(periodo,{dias:0,de:null,ate:null});
+    $(aba+'De').value = $(aba+'Ate').value = '';
+    $(aba+'Custom').classList.add('hidden');
+    document.querySelectorAll('#'+aba+'Periods button').forEach(b=>b.classList.toggle('on',b.dataset.d==='0'));
+  }
+  $('paoDia').value = '';
   window._vendas = [];
-  for(const id of ['vendaLista','vendaResumo','vendaModalBody','paoLista','paoResumo']) $(id).innerHTML = '';
+  for(const id of ['vendaLista','vendaResumo','vendaModalBody','paoLista','paoResumo','lojas','top',
+      'vendaLoja','paoLoja','estqLoja','prodCategoria']) $(id).innerHTML = '';
+  for(const id of ['tFat','tLojas','tVendas','atualizado','oi']) $(id).textContent = '';
+  for(const id of ['dashErr','estqErr','estqOk','prodErr','paoErr','vendaErr']){
+    $(id).textContent = '';
+    $(id).classList.add('hidden');
+  }
+  for(const id of ['prodNome','prodPrecoVenda','prodPrecoCusto','prodBarras','email','estqBusca']) $(id).value = '';
   window._estqProds = null;
   window._estqCategorias = [];
   $('estqLoja').value = '';
@@ -1305,24 +1795,27 @@ function fmtQtd(n){
 }
 
 // ---- Tabs ----
-document.querySelectorAll('.tab-btn').forEach(btn=>{
-  btn.onclick = ()=>{
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
-    document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('on'));
-    btn.classList.add('on');
-    $('tab-'+btn.dataset.tab).classList.add('on');
-    if(btn.dataset.tab==='caixas') carregarCaixas();
-    if(btn.dataset.tab==='estoque' && lojasList.length) preencherSeletorLojas();
-    if(btn.dataset.tab==='vendas'){
-      preencherSeletorLojas('vendaLoja');
-      carregarVendas();
-    }
-    if(btn.dataset.tab==='pao'){
-      preencherSeletorLojas('paoLoja');
-      carregarPao();
-    }
-  };
-});
+function abrirAba(nome,atualizar=true){
+  if(somenteProducao && nome!=='producao') return;
+  if(nome==='producao' && !somenteProducao && $('abaProducao').classList.contains('hidden')) return;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===nome));
+  document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('on'));
+  $('tab-'+nome).classList.add('on');
+  if(nome!=='producao') $('prSenha').value = '';
+  if(!atualizar) return;
+  if(nome==='producao') return executarPr();
+  if(nome==='caixas') return carregarCaixas();
+  if(nome==='estoque' && lojasList.length) preencherSeletorLojas();
+  if(nome==='vendas'){
+    preencherSeletorLojas('vendaLoja');
+    return carregarVendas();
+  }
+  if(nome==='pao'){
+    preencherSeletorLojas('paoLoja');
+    return carregarPao();
+  }
+}
+document.querySelectorAll('.tab-btn').forEach(btn=>btn.onclick=()=>abrirAba(btn.dataset.tab));
 
 // ---- Conferência de pão: controles ----
 $('paoLoja').onchange   = carregarPao;

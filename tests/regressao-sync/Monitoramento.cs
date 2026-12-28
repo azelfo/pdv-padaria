@@ -28,12 +28,15 @@ partial class Program
 
         foreach (var confirmados in new[] { 1, 2 })
         {
+            if (confirmados == 2) await Puxar(servidor, sync, dados);
             var envio = sync.PushStockSnapshotAsync("t", "a");
             var req = await servidor.Receber();
             var json = JObject.Parse(await new StreamReader(req.Request.InputStream).ReadToEndAsync());
             var saldos = json["p_payload"]!["stock"]!.ToDictionary(s => (string)s["productId"]!, s => (double)s["quantity"]!);
             Checa(saldos.Count == 2 && !saldos.ContainsKey("antigo"), "inativo só do histórico fica fora do envio");
             Checa(saldos["p"] == 50 && saldos["novo"] == 9, "envia ativo existente e ativo sem StoreProduct");
+            Checa(json["p_payload"]!["stock"]!.Single(s => (string?)s["productId"] == "novo")["expectedQuantity"]?.Type == JTokenType.Null,
+                "novo saldo exige que a linha continue ausente");
             await ServidorLocal.Responder(req, $"{{\"stock\":{confirmados}}}");
             Checa(await envio == (confirmados == 2), "exige confirmação de todos os saldos enviados");
         }
@@ -107,6 +110,7 @@ partial class Program
             (int)json["p_payload"]!["stock"]![0]!["quantity"]! == 48, "revisão em cache envia apenas o saldo ativo alterado");
         await ServidorLocal.Responder(req, "{\"stock\":0}");
         Checa(!await envio, "estoque parcialmente confirmado é falha");
+        await Puxar(servidor, proximo, cadastros);
         envio = proximo.PushStockSnapshotAsync("t","a");
         await ServidorLocal.Responder(await servidor.Receber(), "{\"stock\":1}");
         Checa(await envio, "estoque confirmado em nova tentativa");

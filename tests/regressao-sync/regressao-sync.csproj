@@ -16,6 +16,7 @@
     <Compile Include="Program.cs" />
     <Compile Include="Monitoramento.cs" />
     <Compile Include="SaldoPendente.cs" />
+    <Compile Include="Expedicao.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

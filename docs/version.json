@@ -1,8 +1,8 @@
 {
-  "notes": "O caixa mostra a loja vinculada. Reposições novas preservam vendas offline e a troca de loja aguarda o saldo confirmado. Melhorias nos alertas, nos cadastros e na conferência da venda.",
-  "version": "1.1.21",
+  "notes": "Produção e expedição centralizadas. Atualize todos os caixas antes da primeira fornada ou distribuição. O estoque chega às lojas pela sincronização, sem confirmação local.",
+  "version": "1.1.22",
   "url": "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-  "sha256": "4f527d529b1fd126cd5cb51bfefb802d178edaf7c8e1ae07f873ed048abb4aa7",
-  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.21/Setup_PadariaVenancio_Completo.exe",
-  "fullSha256": "f29202576b677adb89a1cd85de1f2f2c42b66f1cfd20214c3ff691cc28fb9179"
+  "sha256": "47063accf454a8bdcfdab018d67d4de2f92302fb17bddb903f3b85b137facd14",
+  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.22/Setup_PadariaVenancio_Completo.exe",
+  "fullSha256": "067a0fcca3acaf9829c888cafe09bde357e6caa5c72601d6a59bcc1309747eda"
 }

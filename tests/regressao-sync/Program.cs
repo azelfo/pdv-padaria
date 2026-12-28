@@ -33,6 +33,7 @@ partial class Program
             using var servidor = new ServidorLocal();
             await Ajustes(servidor);
             await ReposicaoComVendaOffline(servidor);
+            await Expedicao(servidor);
             await TrocaDurantePull(servidor);
             await EncerramentoDuranteAck(servidor);
             await FilaEmLotes(servidor);
@@ -364,6 +365,7 @@ partial class Program
     {
         Configurar(servidor);
         using var sync = new SyncService(Banco(), new Sessao("u", "DONO", "a", "t"));
+        await Puxar(servidor, sync, Cadastros());
         File.WriteAllText(Path.Combine(pasta, "caixa-token.dat"), "token-b-ficticio");
         var envio = sync.PushStockSnapshotAsync("t", "a");
         var req = await servidor.Receber();

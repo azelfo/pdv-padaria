@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Net.Http;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using PdvPadaria.Models;
 using PdvPadaria.Services;
 
@@ -41,6 +42,69 @@ namespace PdvPadaria.Views
             Application.Current.Shutdown();
         }
 
+        // Acesso central, sem registrar caixa, gravar a senha ou trocar a identidade desta máquina.
+        private async void EntrarProducao_Click(object sender, RoutedEventArgs e)
+        {
+            var email = EmailInput.Text.Trim();
+            var password = PasswordInput.Password;
+            if (email.Length == 0 || password.Length == 0)
+            {
+                ShowError("Informe o e-mail e a senha.");
+                return;
+            }
+            LoginButton.IsEnabled = ProducaoLoginButton.IsEnabled = false;
+            ErrorText.Visibility = Visibility.Collapsed;
+            ProducaoLoginButton.Content = "Verificando acesso…";
+            try
+            {
+                var url = EnvService.Get("SUPABASE_URL").TrimEnd('/') + "/rest/v1/rpc/get_producao";
+                var key = EnvService.Get("SUPABASE_ANON_KEY");
+                using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                request.Headers.Add("apikey", key);
+                request.Headers.Add("Authorization", "Bearer " + key);
+                request.Content = new StringContent(JsonConvert.SerializeObject(new
+                {
+                    p_email = email, p_password = password
+                }), System.Text.Encoding.UTF8, "application/json");
+                using var response = await _httpClient.SendAsync(request);
+                response.EnsureSuccessStatusCode();
+                var dados = JObject.Parse(await response.Content.ReadAsStringAsync());
+                if (dados["error"] != null)
+                {
+                    ShowError((string?)dados["error"] switch
+                    {
+                        "invalid_credentials" => "E-mail ou senha inválidos.",
+                        "forbidden" => "Acesso exclusivo do dono e do padeiro mestre.",
+                        _ => "Produção indisponível. Verifique a configuração da loja de origem."
+                    });
+                    return;
+                }
+                var perfil = (string?)dados["perfil"];
+                var id = (string?)dados["usuarioId"];
+                var rede = (string?)dados["redeId"];
+                var nome = (string?)dados["usuarioNome"];
+                if ((perfil != "DONO" && perfil != "MESTRE") || string.IsNullOrWhiteSpace(id) ||
+                    string.IsNullOrWhiteSpace(rede) || string.IsNullOrWhiteSpace(nome))
+                {
+                    ShowError("O servidor não confirmou o acesso à produção.");
+                    return;
+                }
+                var user = new User { Id = id!, Name = nome!, Email = email, Role = "MESTRE", TenantId = rede! };
+                var sessao = new Sessao(user.Id, user.Role, "", user.TenantId);
+                new MainWindow(user, new EscopoDeSessao(sessao), email, password).Show();
+                Close();
+            }
+            catch (Exception)
+            {
+                ShowError("Não foi possível abrir a produção. Confira a internet e tente novamente.");
+            }
+            finally
+            {
+                LoginButton.IsEnabled = ProducaoLoginButton.IsEnabled = true;
+                ProducaoLoginButton.Content = "Entrar na Produção";
+            }
+        }
+
         // Trata o botão de login com fluxo híbrido online-first e fallback offline
         private async void LoginButton_Click(object sender, RoutedEventArgs e)
         {
@@ -53,7 +117,7 @@ namespace PdvPadaria.Views
                 return;
             }
 
-            LoginButton.IsEnabled = false;
+            LoginButton.IsEnabled = ProducaoLoginButton.IsEnabled = false;
             LoginButton.Content = "Entrando...";
             ErrorText.Visibility = Visibility.Collapsed;
 
@@ -334,7 +398,7 @@ namespace PdvPadaria.Views
             }
             finally
             {
-                LoginButton.IsEnabled = true;
+                LoginButton.IsEnabled = ProducaoLoginButton.IsEnabled = true;
                 LoginButton.Content = "Entrar no Caixa";
             }
         }

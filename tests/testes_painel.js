@@ -10,7 +10,9 @@ const elements = new Map();
 function el(id) {
   if (!elements.has(id)) elements.set(id, {
     value: '', innerHTML: '', textContent: '', dataset: {}, disabled: false,
-    classList: { values:new Set(), add(c){this.values.add(c)}, remove(c){this.values.delete(c)}, contains(c){return this.values.has(c)} },
+    classList: { values:new Set(), add(c){this.values.add(c)}, remove(c){this.values.delete(c)},
+      contains(c){return this.values.has(c)}, toggle(c,on){if(on) this.add(c); else this.remove(c)} },
+    setAttribute(nome,valor){this[nome]=valor}, checkValidity(){return this.value.includes('@')},
     focus() {}
   });
   return elements.get(id);
@@ -18,11 +20,17 @@ function el(id) {
 let input = { value: '25', focus() {} };
 let timerCaixas;
 const eventos = {};
+const abas = [...html.matchAll(/class="tab-btn[^"]*" data-tab="(\w+)"/g)].map(([,tab])=>{
+  const botao = el('aba'+tab);
+  botao.dataset.tab = tab;
+  return botao;
+});
 const context = vm.createContext({
-  document: { getElementById: el, querySelectorAll: () => [],
+  document: { getElementById: el, querySelectorAll: seletor => seletor==='.tab-btn' ? abas :
+      seletor==='.tab-pane' ? abas.map(b=>el('tab-'+b.dataset.tab)) : [],
     addEventListener: (name,fn) => eventos[name] = fn,
     querySelector: () => ({ querySelector: () => input, dataset: {} }) },
-  navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0,
+  navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0, TextEncoder, crypto: require('node:crypto').webcrypto,
   clearTimeout(){}, AbortController, setInterval: (fn,ms) => {assert.equal(ms,60000);timerCaixas=fn}
 });
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
@@ -36,6 +44,175 @@ function stock() {
   el('estqLoja').value = 'A';
   el('estqCard').dataset.storeId = 'A';
   context.btn = button();
+}
+
+async function testarProducao() {
+  const log = [];
+  const requests = fn=>log.filter(x=>x.nome===fn);
+  const rede = {rede:{faturamento_centavos:100,vendas_qtd:1,lojas_total:3},lojas:[{nome:'Loja A'}]};
+  const origem = {id:'0',nome:'Central'};
+  const lojas = [{id:'1',nome:'Loja A'},{id:'2',nome:'Loja <b>B</b>'}];
+  const produtos = [{id:'u',nome:'Pão <b>1</b>',unidade:'UN',saldo:15},{id:'k',nome:'Bolo',unidade:'KG',saldo:0.3}];
+  const funcionarios = [
+    {id:'a',nome:'Ana',email:'ana@example.org',loja:'Loja A',mestre:true,individual:true},
+    {id:'b',nome:'Bia <b>B</b>',email:'bia@example.org',loja:'Loja B',mestre:false,individual:true},
+    {id:'c',nome:'Loja A',email:'a@example.org',loja:'Loja A',mestre:false,individual:false}
+  ];
+  const item = {produtoId:'u',produto:'Pão <b>1</b>',unidade:'UN',autor:'Ana <b>A</b>',criadoEm:'2026-07-01T20:00:00Z'};
+  const registros = [
+    {...item,acao:'FORNADA',quantidade:20},
+    {...item,acao:'EXPEDICAO',quantidade:3,destinoId:'2',destino:lojas[1].nome},
+    {...item,acao:'EXPEDICAO',quantidade:2,destinoId:'2',destino:lojas[1].nome}
+  ];
+  const ok = p=>({success:true,operacao:p.p_operacao,saldo:0,repetida:false});
+  let registrar = ok;
+  let gerir = p=>({success:true,usuarioId:p.p_dados.usuarioId||'novo'});
+  let revogado = false;
+  context.fetch = async (url,req)=>{
+    const nome = url.split('/').pop(), p = JSON.parse(req.body);
+    log.push({nome,...p});
+    let corpo;
+    const dono = p.p_email==='dono@example.org', mestre = p.p_email==='ana@example.org';
+    if(nome==='get_dashboard_rede') corpo = mestre ? {error:'forbidden'} : rede;
+    if(nome==='get_producao') corpo = revogado || !dono && !mestre ? {error:'forbidden'} :
+      {perfil:dono?'DONO':'MESTRE',dia:p.p_dia,origem,lojas,produtos,registros,...dono && {funcionarios}};
+    if(nome==='registrar_producao') corpo = await registrar(p);
+    if(nome==='gerir_equipe_producao') corpo = await gerir(p);
+    return {ok:true,json:async()=>structuredClone(corpo)};
+  };
+  async function entrar(usuario){
+    el('email').value = usuario+'@example.org';
+    el('senha').value = 'senha-simulada';
+    await el('entrarBtn').onclick();
+    await new Promise(resolve=>setImmediate(resolve));
+  }
+  await entrar('gerente');
+  assert.ok(el('abaProducao').classList.contains('hidden'));
+  await run("abrirAba('producao')");
+  assert.ok(!el('tab-producao').classList.contains('on'));
+  el('sairBtn').onclick();
+  await entrar('dono');
+  assert.ok(!el('abaProducao').classList.contains('hidden'));
+  await run("abrirAba('producao')");
+  assert.ok(!el('prAbaEquipe').classList.contains('hidden'));
+  assert.match(el('prLoja').innerHTML,/Central/);
+  assert.match(el('prFuncionario').innerHTML,/value="c" disabled>.*Conta da loja/);
+  for(const id of ['prFuncionario','prProduto','prDestinos','prPorProduto','prPorLoja','prHistorico'])
+    assert.doesNotMatch(el(id).innerHTML,/<b>/,id);
+  assert.match(el('prPorProduto').innerHTML,/Produzido · 20 UN.*Enviado · 5 UN/);
+  assert.match(el('prPorLoja').innerHTML,/Loja &lt;b&gt;B.*[\s\S]*5 UN/);
+  assert.match(el('prHistorico').innerHTML,/17:00 · Ana &lt;b&gt;/);
+  el('prDia').value = '2026-07-01';
+  await el('prDia').onchange();
+  assert.equal(log.at(-1).p_dia,'2026-07-01');
+  el('prProduto').value='u';
+  el('prProduto').onchange();
+  for(const v of ['0','1,5','-2','1e2','1000001']){
+    el('prQtd').value=v;
+    await el('prSalvar').onclick();
+    assert.equal(requests('registrar_producao').length,0);
+  }
+  el('prQtd').value='12';
+  registrar = ()=>{throw new Error('resposta perdida')};
+  await Promise.all([el('prSalvar').onclick(),el('prSalvar').onclick()]);
+  assert.equal(requests('registrar_producao').length,1);
+  const primeira = log.at(-1);
+  assert.equal(primeira.p_acao,'FORNADA');
+  assert.deepEqual(primeira.p_itens,[{quantidade:12}]);
+  assert.match(primeira.p_operacao,/^[0-9a-f]{8}-.{4}-4.{3}-[89ab].{3}-.{12}$/);
+  assert.equal(el('prQtd').value,'12');
+  registrar = ()=>({success:true,operacao:'outra'});
+  await el('prSalvar').onclick();
+  assert.match(el('prAviso').textContent,/Sem confirmação/);
+  registrar = p=>({...ok(p),repetida:true,saldo:27});
+  await el('prSalvar').onclick();
+  assert.equal(requests('registrar_producao').at(-1).p_operacao,primeira.p_operacao);
+  assert.match(el('prAviso').textContent,/já registrado/);
+  assert.equal(el('prQtd').value,'');
+  el('prQtd').value='12';
+  await el('prSalvar').onclick();
+  assert.notEqual(requests('registrar_producao').at(-1).p_operacao,primeira.p_operacao);
+
+  el('prAbaEquipe').onclick();
+  el('prFuncionario').value='c';
+  await el('prIndicar').onclick();
+  assert.equal(requests('gerir_equipe_producao').length,0);
+  el('prFuncionario').value='b';
+  context.confirm=()=>false;
+  await el('prIndicar').onclick();
+  assert.equal(requests('gerir_equipe_producao').length,0);
+  context.confirm=()=>true;
+  await el('prIndicar').onclick();
+  await el('prRemover').onclick();
+  assert.deepEqual(requests('gerir_equipe_producao').map(x=>[x.p_acao,x.p_dados.usuarioId]),[['MESTRE','b'],['REMOVER','a']]);
+  assert.equal(requests('gerir_equipe_producao')[0].p_dados.mestreAnteriorId,'a');
+  el('prNome').value='João';
+  el('prEmail').value='joao@example.org';
+  el('prSenha').value='ç'.repeat(37);
+  el('prLoja').value='0';
+  await el('prCriar').onclick();
+  assert.equal(requests('gerir_equipe_producao').length,2);
+  el('prSenha').value='senha-simulada';
+  await el('prCriar').onclick();
+  assert.equal(requests('gerir_equipe_producao').at(-1).p_acao,'CRIAR');
+  assert.equal(requests('gerir_equipe_producao').at(-1).p_dados.lojaId,'0');
+  assert.equal(el('prSenha').value,'');
+  el('sairBtn').onclick();
+  for(const id of ['lojas','prFuncionario','prPorLoja','prHistorico']) assert.equal(el(id).innerHTML,'');
+
+  await entrar('ana');
+  assert.ok(el('abasRede').classList.contains('hidden'));
+  assert.ok(el('tab-producao').classList.contains('on'));
+  assert.ok(el('prAbaEquipe').classList.contains('hidden'));
+  const chamadas = log.length;
+  await run("abrirAba('vendas')");
+  await el('prCriar').onclick();
+  await timerCaixas();
+  assert.equal(log.length,chamadas);
+  el('prProduto').value='k';
+  el('prProduto').onchange();
+  el('prExpedicao').onclick();
+  el('prDestino0').value='0,1';
+  el('prDestino1').value='0,201';
+  el('prDestinos').oninput();
+  assert.match(el('prTotal').textContent,/Faltam 0,001 KG/);
+  assert.ok(el('prSalvar').disabled);
+  el('prDestino1').value='0,2';
+  el('prDestinos').oninput();
+  assert.match(el('prTotal').textContent,/Restam 0 KG/);
+  registrar = ()=>({error:'insufficient_stock'});
+  await el('prSalvar').onclick();
+  assert.match(el('prAviso').textContent,/Saldo insuficiente/);
+  assert.equal(log.at(-1).p_acao,'EXPEDICAO');
+  assert.deepEqual(log.at(-1).p_itens,[{lojaId:'1',quantidade:0.1},{lojaId:'2',quantidade:0.2}]);
+  registrar = ()=>{throw new Error('sem resposta')};
+  await el('prSalvar').onclick();
+  const pendente = log.at(-1);
+  lojas.reverse();
+  await el('prAtualizar').onclick();
+  assert.equal(el('prDestino0').value,'0,2');
+  assert.equal(el('prDestino1').value,'0,1');
+  registrar = ok;
+  await el('prSalvar').onclick();
+  assert.deepEqual(requests('registrar_producao').at(-1),pendente);
+  assert.equal(el('prDestino0').value,'');
+  el('prFornada').onclick();
+  el('prQtd').value='8';
+  let responder;
+  registrar = p=>new Promise(resolve=>{responder=()=>resolve(ok(p))});
+  const tardia = el('prSalvar').onclick();
+  el('sairBtn').onclick();
+  responder();
+  await tardia;
+  assert.equal(el('prAviso').textContent,'');
+  assert.equal(run('tentativasProducao.size'),0);
+  assert.equal(run('producao'),null);
+  await entrar('ana');
+  revogado=true;
+  await el('prAtualizar').onclick();
+  assert.ok(el('dash').classList.contains('hidden'));
+  assert.equal(el('prHistorico').innerHTML,'');
+  assert.equal(run('creds.senha'),'');
 }
 
 async function main() {
@@ -275,6 +452,7 @@ async function main() {
   for (const id of ['vendaLista', 'vendaResumo', 'paoLista', 'paoResumo', 'vendaModalBody','caixasLista'])
     assert.equal(el(id).innerHTML, '', 'Logout descarta resposta antiga: ' + id);
 
+  await testarProducao();
   const events = {};
   const sw = fs.readFileSync(path.join(root, 'docs/sw.js'), 'utf8');
   vm.runInNewContext(sw, { URL, self: {
@@ -289,6 +467,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: respostas, estoque, tipo e proteção de pão, nomes, conferência, lojas, caixas, totais e cache OK.');
+  console.log('Painel: estoque, categorias, conferência, lojas, caixas, produção, equipe, sessão, totais e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

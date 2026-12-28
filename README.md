@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.21`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.21/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.22`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.22/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -67,6 +67,19 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 ## Estrutura do banco
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
+
+## Produção e expedição na versão 1.1.22
+
+Depois de atualizar o servidor para a 1.1.21, aplique [producao.sql](docs/producao.sql). A migração identifica a Padaria Produção como origem da rede que inclui Padaria Centro e Padaria Japão. Ela preserva os vínculos existentes ao ser reaplicada. Em outra rede, configure a origem em `producao_config` antes de usar.
+
+1. Atualize todas as lojas para 1.1.22 ou posterior antes do primeiro lançamento. Confira as versões e as filas em **Caixas**. Mantenha um terminal de venda por loja.
+2. Entre com a conta do dono em **Produção** no painel web ou em **Painel da Rede → Produção** no PDV. **Entrar na Produção** abre somente esse módulo online, sem trocar a loja da máquina.
+3. Registre a fornada uma vez. A expedição pode usar o saldo anterior. Selecione o produto, informe a quantidade de cada destino e confira o total antes de enviar. O sistema baixa a soma na origem e credita os destinos na mesma transação. Cada loja recebe o ajuste na sincronização seguinte, sem confirmação local. O histórico registra autor, data de Brasília, produto, destino e quantidade. O crédito comprova o lançamento da expedição, sem atestar entrega física.
+4. Inicialmente só o dono tem acesso. Em **Produção → Equipe**, o dono pode criar uma conta individual de atendente para uma loja e, separadamente, conceder a ela a permissão de mestre. Só pode haver um mestre por rede. Contas compartilhadas das lojas são inelegíveis. Substituir ou remover o mestre revoga o acesso à produção na próxima solicitação e mantém a conta de caixa.
+
+Se a resposta do envio se perder, repita pela mesma tela para manter o identificador da operação. Se já saiu da tela, confira o histórico antes de lançar novamente. Não há alteração de expedições pela loja de destino.
+
+Ao ler o catálogo, o PDV envia `X-PDV-Estoque: 2`. Em lojas com operação de produção, o servidor recusa a leitura por clientes antigos para que não interpretem uma saída como contagem absoluta. A gravação de saldo compara `expectedQuantity` com a leitura do caixa e rejeita todo o lote em caso de divergência. Sincronize outra vez. Se a origem tiver vendas offline e faltar saldo, confira a contagem física antes de ajustar o estoque. Não apague o SQLite.
 
 ## Atualização de estoque e monitoramento na versão 1.1.21
 

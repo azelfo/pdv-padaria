@@ -114,9 +114,15 @@ namespace PdvPadaria
             {
                 _donoEmail = loginEmail;
                 _donoPassword = loginPassword;
+                ProducaoEquipe.Visibility = Visibility.Visible;
             }
 
             OperatorNameText.Text = CurrentUser.Name;
+            if (_escopo.Sessao.EhPadeiroMestre)
+            {
+                AbrirSomenteProducao(loginEmail, loginPassword);
+                return;
+            }
             LojaVinculada.Text = NomeLojaDaSessao(_escopo.Sessao);
             CartItemsList.ItemsSource = _cartItems;
 
@@ -133,6 +139,7 @@ namespace PdvPadaria
             if (!_escopo.Sessao.EhDono)
             {
                 BtnRede.Visibility = Visibility.Collapsed;
+                RedeSubTabs.Items.Remove(ProducaoTab);
             }
 
             this.Deactivated += Window_Deactivated;
@@ -169,6 +176,7 @@ namespace PdvPadaria
         protected override void OnClosed(EventArgs e)
         {
             _syncTimer?.Stop();
+            _emailProducao = _senhaProducao = _donoEmail = _donoPassword = string.Empty;
             _escopo.Dispose();
             base.OnClosed(e);
             SafeShowHideTaskbar(true);
@@ -296,6 +304,7 @@ namespace PdvPadaria
 
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
+            if (_escopo.Sessao.EhPadeiroMestre) return;
             // Inicializa DatePickers com a data de hoje
             HistoryStartDatePicker.SelectedDate = DateTime.Today;
             HistoryEndDatePicker.SelectedDate = DateTime.Today;
@@ -381,6 +390,7 @@ namespace PdvPadaria
         // Navegação Lateral
         private async void SidebarBtn_Click(object sender, RoutedEventArgs e)
         {
+            if (_escopo.Sessao.EhPadeiroMestre) return;
             if (sender is Button btn && btn.Tag is string indexStr && int.TryParse(indexStr, out int index))
             {
                 // Reseta estilos de todos os botões laterais
@@ -1734,7 +1744,7 @@ namespace PdvPadaria
         {
             if (_encerrandoEmCurso || _sessaoEncerrada || _abrindoPagamento || _saleGate.CurrentCount == 0)
             { e.Handled = true; return; }
-            if (MainTabControl.SelectedIndex != 0) return;
+            if (_escopo.Sessao.EhPadeiroMestre || MainTabControl.SelectedIndex != 0) return;
 
             if (Keyboard.Modifiers != ModifierKeys.None && Keyboard.Modifiers != ModifierKeys.Shift) return;
 
@@ -2377,8 +2387,18 @@ namespace PdvPadaria
             // de login.
             if (_sessaoEncerrada) return true;
             if (_encerrandoEmCurso) return false;
+            if (!PodeSairDaProducao()) return false;
             _encerrandoEmCurso = true;
             IsEnabled = false;
+
+            if (_escopo.Sessao.EhPadeiroMestre)
+            {
+                // Não há caixa nem fila local. Deixar o primeiro Closing terminar antes de fechar.
+                await Task.Yield();
+                _escopo.Dispose();
+                _encerrando = _sessaoEncerrada = true;
+                return true;
+            }
 
             var resultado = ResultadoDoEncerramento.FicouPendente;
             try
@@ -4583,6 +4603,7 @@ namespace PdvPadaria
 
         private async Task<(bool Success, string Error)> SincronizarDadosNuvem(bool aguardarCiclo = false, bool aposVenda = false)
         {
+            if (_escopo.Sessao.EhPadeiroMestre) return (false, "A produção não opera o caixa.");
             if (_encerrando || _escopo.Encerrado) return (false, "Sessão encerrada.");
 
             // No máximo um envio pós-venda fica na espera. O temporizador não forma fila.
@@ -4827,6 +4848,7 @@ namespace PdvPadaria
         // Busca o painel consolidado das lojas na nuvem (mesma RPC do painel web).
         private async Task LoadRede()
         {
+            if (!_escopo.Sessao.EhDono || _escopo.Encerrado) return;
             RedeStatus.Visibility = Visibility.Collapsed;
             try
             {
@@ -4957,12 +4979,12 @@ namespace PdvPadaria
             return q.ToString("0.###", new System.Globalization.CultureInfo("pt-BR"));
         }
 
-        // Reconstrói as sub-abas por loja, mantendo a aba "Geral" (índice 0).
+        // Reconstrói apenas as lojas, preservando Geral e Produção.
         private void BuildLojaTabs(List<RedeLojaView> lojas)
         {
             string? selecionada = (RedeSubTabs.SelectedItem as TabItem)?.Tag as string;
 
-            for (int i = RedeSubTabs.Items.Count - 1; i >= 1; i--)
+            for (int i = RedeSubTabs.Items.Count - 1; i >= 2; i--)
                 RedeSubTabs.Items.RemoveAt(i);
 
             var template = (DataTemplate)RedeSubTabs.FindResource("LojaDetalheTemplate");
