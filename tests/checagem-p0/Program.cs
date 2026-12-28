@@ -353,6 +353,11 @@ class Program
             // O catalogo de sugestoes da tela de venda so era descartado apos uma venda. A
             // sincronizacao (a cada 60s, ou pelo botao) atualiza preco/estoque no SQLite mas
             // o caixa continuava vendendo pelos dados de antes de sincronizar.
+            Checa("historico e painel locais usam a loja da sessao mesmo offline",
+                  System.Text.RegularExpressions.Regex.Matches(mw,
+                      @"\.Where\(s => s\.StoreId == _escopo\.Sessao\.LojaId").Count >= 2 &&
+                  !mw.Contains("StoreIdentityService.StoreId"),
+                  "na abertura offline, o identificador estatico da loja pode estar vazio");
             Checa("sincronizar com sucesso descarta o catalogo de sugestoes",
                   System.Text.RegularExpressions.Regex.IsMatch(mw,
                       @"if \(pullSuccess\) _catalogoBusca\.Clear\(\);"),

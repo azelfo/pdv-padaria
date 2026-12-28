@@ -11,7 +11,7 @@ using PdvPadaria.Models;
 
 namespace PdvPadaria.Services
 {
-    public class SyncService : IDisposable
+    public partial class SyncService : IDisposable
     {
         public string LastError { get; private set; } = string.Empty;
         private readonly SQLiteConnection _dbConnection;
@@ -69,7 +69,7 @@ namespace PdvPadaria.Services
         /// HTTP, uma recusa passava por sucesso — as vendas eram marcadas como enviadas e
         /// apagadas da fila, e o estoque nunca chegava ao painel.
         /// </summary>
-        private string? ErroDaResposta(string corpo, params string[] camposEsperados)
+        private string? ErroDaResposta(string corpo, params (string campo, int minimo, int maximo)[] contagens)
         {
             if (string.IsNullOrWhiteSpace(corpo))
                 return "A nuvem nao confirmou o envio. As operacoes continuam na fila local.";
@@ -106,12 +106,12 @@ namespace PdvPadaria.Services
             if (!string.IsNullOrEmpty(codigo))
                 return $"A nuvem recusou o envio: {codigo}";
 
-            foreach (string campo in camposEsperados)
+            foreach (var (campo, minimo, maximo) in contagens)
             {
                 var valor = obj[campo];
-                if (valor == null || (valor.Type != Newtonsoft.Json.Linq.JTokenType.Integer
-                                      && valor.Type != Newtonsoft.Json.Linq.JTokenType.Float))
-                    return "A nuvem devolveu uma resposta incompleta. As operacoes continuam na fila local.";
+                if (valor?.Type != Newtonsoft.Json.Linq.JTokenType.Integer
+                    || !int.TryParse(valor.ToString(), out int recebido) || recebido < minimo || recebido > maximo)
+                    return $"A nuvem não confirmou a quantidade de {campo}. As operações continuam na fila local.";
             }
 
             return null;
@@ -126,6 +126,13 @@ namespace PdvPadaria.Services
         /// </summary>
         public async Task<bool> PushSalesAsync(string tenantId, string storeId)
         {
+            LastError = string.Empty;
+            if (string.IsNullOrWhiteSpace(storeId) || storeId != Sessao.LojaId || tenantId != Sessao.RedeId)
+            {
+                LastError = "A loja ou a rede da fila não corresponde à sessão atual.";
+                return false;
+            }
+
             if (string.IsNullOrEmpty(_supabaseUrl) || string.IsNullOrEmpty(_supabaseAnonKey))
             {
                 LastError = "Faltam SUPABASE_URL ou SUPABASE_ANON_KEY no arquivo .env desta maquina.";
@@ -135,76 +142,53 @@ namespace PdvPadaria.Services
 
             try
             {
-                Sessao.GarantirAtiva();
-                // 1. Busca vendas locais que não foram sincronizadas
-                var pendingSales = _dbConnection.Table<Sale>()
-                    .Where(s => !s.IsSynced && s.StoreId == storeId)
-                    .ToList();
-
-                // 2. Coleta itens e movimentos relacionados
-                var salesToSend = new List<Sale>();
-                var itemsToSend = new List<SaleItem>();
-                var movementsToSend = new List<StockMovement>();
-
-                foreach (var sale in pendingSales)
+                const int limite = 50;
+                while (true)
                 {
-                    salesToSend.Add(sale);
+                    Sessao.GarantirAtiva();
+                    List<Sale> vendas = null!;
+                    List<StockMovement> movimentos = null!;
+                    var itens = new List<SaleItem>();
 
-                    var items = _dbConnection.Table<SaleItem>()
-                        .Where(i => i.SaleId == sale.Id)
-                        .ToList();
-                    itemsToSend.AddRange(items);
+                    // Venda e estorno precisam refletir o mesmo instante. A transação termina antes do HTTP.
+                    _dbConnection.RunInTransaction(() =>
+                    {
+                        vendas = _dbConnection.Query<Sale>(
+                            "SELECT * FROM Sale WHERE StoreId = ? AND IsSynced = 0 ORDER BY SaleDate, Id LIMIT ?",
+                            storeId, limite);
+                        movimentos = _dbConnection.Query<StockMovement>(
+                            "SELECT * FROM StockMovement WHERE StoreId = ? AND IsSynced = 0 " +
+                            "AND COALESCE(SaleId, '') = '' ORDER BY CreatedAt, Id LIMIT ?", storeId, limite);
+                        if (vendas.Count == 0)
+                        {
+                            if (movimentos.Count == 0 && _dbConnection.ExecuteScalar<int>(
+                                "SELECT EXISTS(SELECT 1 FROM StockMovement WHERE StoreId = ? AND IsSynced = 0)", storeId) != 0)
+                                throw new InvalidOperationException("Há movimentos pendentes sem uma venda na fila desta loja.");
+                            return;
+                        }
 
-                    var movements = _dbConnection.Table<StockMovement>()
-                        .Where(m => m.SaleId == sale.Id)
-                        .ToList();
-                    movementsToSend.AddRange(movements);
+                        var ids = vendas.Select(v => v.Id).ToList();
+                        itens = _dbConnection.Table<SaleItem>().Where(i => ids.Contains(i.SaleId)).ToList();
+                        movimentos.AddRange(_dbConnection.Table<StockMovement>()
+                            .Where(m => m.StoreId == storeId && ids.Contains(m.SaleId!)).ToList());
+                    });
+
+                    if (vendas.Count == 0 && movimentos.Count == 0) return true;
+                    if (!await PushVendasRpcAsync(vendas, itens, movimentos)) return false;
+
+                    // Se houve cancelamento durante o HTTP, o novo estado e o estorno seguem no próximo lote.
+                    Sessao.ExecutarSeAtiva(() => _dbConnection.RunInTransaction(() =>
+                    {
+                        DateTime agora = DateTime.Now;
+                        foreach (var grupo in vendas.GroupBy(v => v.PaymentStatus))
+                            ConfirmarIds("UPDATE Sale SET IsSynced = 1, SyncedAt = ? " +
+                                "WHERE StoreId = ? AND IsSynced = 0 AND PaymentStatus IS ?",
+                                grupo.Select(v => v.Id), agora, storeId, grupo.Key);
+                        ConfirmarIds("UPDATE StockMovement SET IsSynced = 1, SyncedAt = ? " +
+                            "WHERE StoreId = ? AND IsSynced = 0", movimentos.Select(m => m.Id), agora, storeId);
+                    }));
                 }
 
-                // 2b. Movimentos que não vieram de venda (ajuste manual, perda, reposição)
-                //     não têm SaleId, então o laço acima nunca os alcança. Sem isto eles
-                //     ficariam IsSynced=false para sempre e o dono perderia o MOTIVO de
-                //     cada baixa — justamente o que permite conferir desvio. O saldo já
-                //     subia pelo push_estoque; o que faltava era o histórico.
-                //     SQL cru de propósito: o LINQ do sqlite-net traduz "== null" de forma
-                //     frágil, e aqui um erro silencioso significaria histórico perdido.
-                var avulsos = _dbConnection.Query<StockMovement>(
-                    "SELECT * FROM StockMovement WHERE IsSynced = 0 AND StoreId = ? " +
-                    "AND (SaleId IS NULL OR SaleId = '')", storeId);
-                movementsToSend.AddRange(avulsos);
-
-                // Nada pendente dos dois lados: encerra sem chamar a rede.
-                if (salesToSend.Count == 0 && movementsToSend.Count == 0) return true;
-
-                // 3. Envia tudo num único payload para a função RPC server-side.
-                //    push_vendas grava as 3 tabelas em uma transação (Pai -> Filhas),
-                //    ignorando RLS (security definer). A anon key não escreve direto.
-                bool pushSuccess = await PushVendasRpcAsync(salesToSend, itemsToSend, movementsToSend);
-                if (!pushSuccess) return false;
-
-                // 4. ACK exato: marca apenas os IDs que realmente viajaram. Uma venda pode
-                // ser cancelada enquanto o HTTP esta em voo; nesse caso ela continua pendente
-                // para enviar o novo PaymentStatus, e o movimento de estorno nao e engolido.
-                Sessao.ExecutarSeAtiva(() => _dbConnection.RunInTransaction(() =>
-                {
-                    DateTime ackEm = DateTime.Now;
-                    foreach (var sale in salesToSend)
-                    {
-                        _dbConnection.Execute(
-                            "UPDATE Sale SET IsSynced = 1, SyncedAt = ? " +
-                            "WHERE Id = ? AND IsSynced = 0 AND PaymentStatus = ?",
-                            ackEm, sale.Id, sale.PaymentStatus);
-                    }
-
-                    foreach (var movimento in movementsToSend)
-                    {
-                        _dbConnection.Execute(
-                            "UPDATE StockMovement SET IsSynced = 1, SyncedAt = ? WHERE Id = ?",
-                            ackEm, movimento.Id);
-                    }
-                }));
-
-                return true;
             }
             catch (Exception ex)
             {
@@ -213,6 +197,18 @@ namespace PdvPadaria.Services
                 if (string.IsNullOrEmpty(LastError)) LastError = ex.Message;
                 System.Diagnostics.Debug.WriteLine($"[Push Error]: {ex.Message}");
                 return false;
+            }
+        }
+
+        private void ConfirmarIds(string sql, IEnumerable<string> ids, params object[] parametros)
+        {
+            // Um lote de vendas pode conter mais movimentos que o limite de parâmetros do SQLite.
+            var todos = ids.ToArray();
+            for (int i = 0; i < todos.Length; i += 500)
+            {
+                var parte = todos.Skip(i).Take(500).ToArray();
+                var marcadores = string.Join(",", parte.Select(_ => "?"));
+                _dbConnection.Execute(sql + $" AND Id IN ({marcadores})", parametros.Concat(parte).ToArray());
             }
         }
 
@@ -272,7 +268,9 @@ namespace PdvPadaria.Services
                     // (ex.: {"error":"invalid_token"}). Confiar so no status HTTP fazia o
                     // PDV marcar as vendas como sincronizadas e nunca mais tentar de novo:
                     // a venda sumia de vez. O erro tem que vir do CORPO da resposta.
-                    string? erroRpc = ErroDaResposta(corpo, "sales", "items", "movements");
+                    // A RPC atualiza vendas e movimentos repetidos, mas ignora itens já inseridos.
+                    string? erroRpc = ErroDaResposta(corpo, ("sales", sales.Count, sales.Count),
+                        ("items", 0, items.Count), ("movements", movements.Count, movements.Count));
                     if (erroRpc != null)
                     {
                         LastError = erroRpc;
@@ -295,6 +293,8 @@ namespace PdvPadaria.Services
 
         #region Push de estoque (protocolo legado)
 
+        private Dictionary<string, StoreProductDto>? _estoqueLido;
+
         /// <summary>
         /// Publica a foto absoluta do estoque local na RPC legada push_estoque.
         /// A loja e derivada do token no servidor; o storeId serve apenas para impedir
@@ -307,9 +307,9 @@ namespace PdvPadaria.Services
                 LastError = "Credenciais do Supabase ausentes.";
                 return false;
             }
-            if (string.IsNullOrWhiteSpace(storeId))
+            if (string.IsNullOrWhiteSpace(storeId) || storeId != Sessao.LojaId || tenantId != Sessao.RedeId)
             {
-                LastError = "Esta maquina ainda nao esta ligada a uma loja.";
+                LastError = "A loja do estoque não corresponde à sessão atual.";
                 return false;
             }
 
@@ -329,11 +329,32 @@ namespace PdvPadaria.Services
                     .ToList();
                 if (products.Count == 0) return true;
 
-                var snapshot = products.Select(p => new
+                // Um caixa ocioso não deve desfazer uma atualização de outro terminal desta loja.
+                var anteriores = Sessao.SaldosConfirmados;
+                if (anteriores != null && _estoqueLido != null && products.Any(p =>
+                    anteriores.TryGetValue(p.Id, out var confirmado) && confirmado == p.LocalStockQuantity &&
+                    _estoqueLido.TryGetValue(p.Id, out var remoto) && remoto.Quantity != confirmado))
+                {
+                    LastError = "O estoque mudou em outro caixa. Confira os saldos da loja no painel antes de continuar.";
+                    return false;
+                }
+
+                // A RPC legada recebe saldos absolutos. Não regravar linhas idênticas a cada minuto.
+                var snapshot = products.Where(p => _estoqueLido == null ||
+                    !_estoqueLido.TryGetValue(p.Id, out var saldo) || saldo.Quantity != p.LocalStockQuantity)
+                    .Select(p => new
                 {
                     ProductId = p.Id,
                     Quantity = p.LocalStockQuantity
                 }).ToList();
+                void ConfirmarSaldos() => Sessao.ExecutarSeAtiva(() => {
+                    Sessao.SaldosConfirmados = products.ToDictionary(p => p.Id, p => p.LocalStockQuantity);
+                });
+                if (snapshot.Count == 0)
+                {
+                    ConfirmarSaldos();
+                    return true;
+                }
 
                 var settings = new JsonSerializerSettings
                 {
@@ -360,7 +381,7 @@ namespace PdvPadaria.Services
                         return false;
                     }
 
-                    string? erroRpc = ErroDaResposta(corpo, "stock");
+                    string? erroRpc = ErroDaResposta(corpo, ("stock", snapshot.Count, snapshot.Count));
                     if (erroRpc != null)
                     {
                         LastError = erroRpc;
@@ -368,6 +389,7 @@ namespace PdvPadaria.Services
                         return false;
                     }
 
+                    ConfirmarSaldos();
                     return true;
                 }
             }
@@ -441,6 +463,12 @@ namespace PdvPadaria.Services
         public async Task<bool> PullUpdatesAsync(
             string tenantId, string storeId, bool semearEstoqueDaNuvem = false)
         {
+            _estoqueLido = null;
+            if (string.IsNullOrWhiteSpace(storeId) || storeId != Sessao.LojaId || tenantId != Sessao.RedeId)
+            {
+                LastError = "A loja dos cadastros não corresponde à sessão atual.";
+                return false;
+            }
             if (string.IsNullOrEmpty(_supabaseUrl) || string.IsNullOrEmpty(_supabaseAnonKey))
             {
                 LastError = "Credenciais do Supabase ausentes.";
@@ -453,14 +481,34 @@ namespace PdvPadaria.Services
                 // tabelas, cada uma levando o recorte de rede como parâmetro na URL — ou
                 // seja, o recorte era escolha do cliente, e qualquer portador da chave
                 // pública lia todas as redes. Aqui a loja vem do TOKEN, igual à escrita.
-                var cadastros = await ObterCadastrosAsync(storeId);
+                var anterior = semearEstoqueDaNuvem ? null : Sessao.CadastrosAplicados;
+                var cadastros = await ObterCadastrosAsync(storeId, anterior?.Revisao, semearEstoqueDaNuvem);
+                if (cadastros == null) return false;
+                if (cadastros.TenantId != tenantId)
+                {
+                    LastError = "A rede retornada não corresponde à sessão atual.";
+                    return false;
+                }
+                if (cadastros.SemAlteracao)
+                {
+                    if (anterior?.StoreProducts == null || string.IsNullOrEmpty(anterior.Revisao)
+                        || cadastros.Revisao != anterior.Revisao)
+                    {
+                        LastError = "A nuvem não confirmou a revisão dos cadastros.";
+                        return false;
+                    }
+                    _estoqueLido = anterior.StoreProducts.ToDictionary(sp => sp.ProductId);
+                    return true;
+                }
 
-                var categories = cadastros?.Categories;
-                var products = cadastros?.Products;
-                var storeProducts = cadastros?.StoreProducts;
-                var breadConfigs = cadastros?.BreadConfigs;
+                var categories = cadastros.Categories;
+                var products = cadastros.Products;
+                var storeProducts = cadastros.StoreProducts;
+                var breadConfigs = cadastros.BreadConfigs;
 
-                if (products == null || storeProducts == null || breadConfigs == null)
+                if (products == null || storeProducts == null || breadConfigs == null ||
+                    categories == null || cadastros.OwnerAdjustments == null ||
+                    storeProducts.Any(p => p.StoreId != storeId) || products.Any(p => p.TenantId != tenantId))
                 {
                     // So preenche se ninguem mais explicou: ObterCadastrosAsync ja pode ter
                     // posto aqui o motivo real (token vencido, por exemplo), que e acionavel.
@@ -469,9 +517,9 @@ namespace PdvPadaria.Services
                     return false;
                 }
 
-                var stockMap = storeProducts
-                    .GroupBy(sp => sp.ProductId)
-                    .ToDictionary(g => g.Key, g => g.First());
+                var stockMap = storeProducts.ToDictionary(sp => sp.ProductId);
+                // Uma aplicação parcial não pode validar o cache anterior no próximo ciclo.
+                Sessao.ExecutarSeAtiva(() => { Sessao.CadastrosAplicados = null; });
 
                 Sessao.ExecutarSeAtiva(() => _dbConnection.RunInTransaction(() =>
                 {
@@ -533,9 +581,11 @@ namespace PdvPadaria.Services
                 }));
 
                 if (!ApplyOwnerAdjustments(
-                        tenantId, storeId, cadastros!.OwnerAdjustments,
+                        tenantId, storeId, cadastros.OwnerAdjustments,
                         snapshotDaSemeadura: semearEstoqueDaNuvem ? stockMap : null))
                     return false;
+                _estoqueLido = stockMap;
+                Sessao.ExecutarSeAtiva(() => { Sessao.CadastrosAplicados = cadastros; });
                 return true;
             }
             catch (Exception ex)
@@ -666,16 +716,17 @@ namespace PdvPadaria.Services
         /// qualquer portador da chave pública. Aqui, esquecer não é possível: a loja é
         /// derivada da credencial, do mesmo jeito que já acontece na escrita.
         /// </summary>
-        private async Task<CadastrosDto?> ObterCadastrosAsync(string storeIdEsperado)
+        private async Task<CadastrosDto?> ObterCadastrosAsync(string storeIdEsperado, string? revisao, bool semear)
         {
             try
             {
-                var corpoReq = new StringContent(
-                    JsonConvert.SerializeObject(new { p_token = _storeToken }),
-                    Encoding.UTF8, "application/json");
+                var rpc = semear ? "pull_cadastros" : "pull_cadastros_condicional";
+                var dados = semear ? JsonConvert.SerializeObject(new { p_token = _storeToken })
+                    : JsonConvert.SerializeObject(new { p_token = _storeToken, p_revisao = revisao });
+                var corpoReq = new StringContent(dados, Encoding.UTF8, "application/json");
 
                 using (var request = new HttpRequestMessage(
-                    HttpMethod.Post, $"{_supabaseUrl.TrimEnd('/')}/rest/v1/rpc/pull_cadastros"))
+                    HttpMethod.Post, $"{_supabaseUrl.TrimEnd('/')}/rest/v1/rpc/{rpc}"))
                 {
                     request.Content = corpoReq;
                     request.Headers.Add("apikey", _supabaseAnonKey);
@@ -747,6 +798,8 @@ namespace PdvPadaria.Services
     // pela loja do token. Os nomes batem com as colunas do Postgres via camelCase.
     public class CadastrosDto
     {
+        public string? Revisao { get; set; }
+        public bool SemAlteracao { get; set; }
         // Sem valor inicial DE PROPOSITO. Lista que ja nasce vazia faz chave ausente ou
         // renomeada no JSON virar "esta loja nao tem nada" em vez de erro: o pull segue
         // adiante, o mapa de estoque fica vazio e a semeadura da troca de loja zera o

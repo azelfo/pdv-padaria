@@ -63,6 +63,8 @@ namespace PdvPadaria
         private int _totalCentavos = 0;
         private DispatcherTimer _syncTimer = null!;
         private readonly System.Threading.SemaphoreSlim _syncGate = new System.Threading.SemaphoreSlim(1, 1);
+        private int _esperaAposFalha;
+        private readonly System.Diagnostics.Stopwatch _desdeFalha = new System.Diagnostics.Stopwatch();
         private readonly System.Threading.SemaphoreSlim _saleGate = new System.Threading.SemaphoreSlim(1, 1);
         private bool _encerrando;
         private readonly EscopoDeSessao _escopo;
@@ -300,6 +302,7 @@ namespace PdvPadaria
             _syncTimer = new DispatcherTimer();
             _syncTimer.Interval = TimeSpan.FromSeconds(60);
             _syncTimer.Tick += async (s, ev) => await RunSincronizacaoSilenciosa();
+            _syncTimer.Tick += (s, ev) => _ = CarregarCaixasRede();
             _syncTimer.Start();
 
             // A identidade ja foi fixada no login; resolver aqui poderia devolver uma resposta apos o logout.
@@ -2510,7 +2513,7 @@ namespace PdvPadaria
                 // as entradas do dono (ver ApplyOwnerAdjustmentsAsync).
                 var lancadosRows = await connection.QueryAsync<ProdutoIdRow>(
                     "SELECT DISTINCT ProductId FROM StockMovement WHERE StoreId = ?",
-                    StoreIdentityService.StoreId);
+                    _escopo.Sessao.LojaId);
                 var lancados = new HashSet<string>(lancadosRows.Select(r => r.ProductId));
 
                 var ativos = await connection.Table<Product>().Where(p => p.Active).ToListAsync();
@@ -4060,7 +4063,7 @@ namespace PdvPadaria
                 DateTime fullEnd = endDate.Date.Add(endTime);
 
                 var sales = await connection.Table<Sale>()
-                    .Where(s => s.StoreId == StoreIdentityService.StoreId
+                    .Where(s => s.StoreId == _escopo.Sessao.LojaId
                              && s.SaleDate >= fullStart && s.SaleDate <= fullEnd)
                     .ToListAsync();
 
@@ -4376,7 +4379,7 @@ namespace PdvPadaria
                 // Lógica de carregamento local (caixa local offline-first)
                 var connection = App.Database.GetConnection();
                 var sales = await connection.Table<Sale>()
-                    .Where(s => s.StoreId == StoreIdentityService.StoreId
+                    .Where(s => s.StoreId == _escopo.Sessao.LojaId
                              && s.SaleDate >= fullStart && s.SaleDate <= fullEnd)
                     .ToListAsync();
 
@@ -4464,20 +4467,13 @@ namespace PdvPadaria
             SyncButton.IsEnabled = false;
             SyncButton.Content = "Sincronizando...";
             SyncStatusText.Text = "Sincronizando dados...";
-            SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Orange;
+            SyncStatusIndicator.Fill = AppColors.Accent;
 
-            var (success, error) = await SincronizarDadosNuvem();
+            var (success, error) = await SincronizarDadosNuvem(aguardarCiclo: true);
+            if (_escopo.Encerrado || _encerrandoEmCurso) return;
 
-            if (success)
+            if (!success)
             {
-                SyncStatusText.Text = "Sincronizado";
-                SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Green;
-            }
-            else
-            {
-                SyncStatusText.Text = "Sem conexão / Falha";
-                SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Red;
-                
                 // Exibe erro detalhado para ajudar no debug
                 // Rede de segurança: se nenhuma camada explicou o motivo, o operador ainda
                 // recebe algo acionável em vez de um aviso vazio.
@@ -4522,10 +4518,13 @@ namespace PdvPadaria
             if (aguardarCiclo)
                 await _syncGate.WaitAsync();
             else if (!await _syncGate.WaitAsync(0))
-                return (true, string.Empty);
+                return (false, "Já existe uma sincronização em andamento.");
             try
             {
                 if (_encerrando || _escopo.Encerrado) return (false, "Sessão encerrada.");
+                // Vendas consecutivas sem internet não devem disparar uma conexão a cada tecla.
+                if (!aguardarCiclo && _desdeFalha.Elapsed.TotalSeconds < _esperaAposFalha)
+                    return (false, "Aguardando nova tentativa.");
 
                 using var syncService = new SyncService(App.Database.GetSyncConnection(), _escopo.Sessao);
 
@@ -4538,9 +4537,22 @@ namespace PdvPadaria
                 bool stockSuccess = pullSuccess
                     && await syncService.PushStockSnapshotAsync(tenantId, storeId);
 
-                var pendingCount = await App.Database.GetConnection().Table<Sale>()
-                    .Where(s => !s.IsSynced && s.StoreId == storeId)
-                    .CountAsync();
+                string? falha = !pushSuccess ? "vendas" : !pullSuccess ? "cadastros" : !stockSuccess ? "estoque" : null;
+                if (falha == null) _esperaAposFalha = 0;
+                else
+                {
+                    _esperaAposFalha = Math.Min(60, Math.Max(5, _esperaAposFalha * 2));
+                    _desdeFalha.Restart();
+                }
+
+                SyncService.FilaLocal fila;
+                try { fila = syncService.LerFila(); }
+                catch
+                {
+                    await syncService.InformarCaixaAsync(null, "local");
+                    throw;
+                }
+                bool monitorOk = await syncService.InformarCaixaAsync(fila, falha);
 
                 Dispatcher.Invoke(() => {
                     if (_escopo.Encerrado) return;
@@ -4553,33 +4565,37 @@ namespace PdvPadaria
                     // pós-edição de produto): todos passam por SincronizarDadosNuvem.
                     if (pullSuccess) _catalogoBusca.Clear();
 
-                    if (pendingCount > 0)
+                    SyncStatusText.ToolTip = null;
+                    if (!fila.Vazia)
                     {
-                        SyncStatusText.Text = $"{pendingCount} venda(s) pendente(s)";
-                        SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Yellow;
+                        SyncStatusText.Text = $"Fila: {fila.Vendas} venda(s) · {fila.Movimentos} mov.";
+                        SyncStatusText.ToolTip = $"Pendentes: {fila.Vendas} venda(s) e {fila.Movimentos} movimento(s).";
+                        SyncStatusIndicator.Fill = falha == null ? AppColors.Accent : AppColors.Danger;
                     }
-                    else if (pushSuccess && pullSuccess && stockSuccess)
+                    else if (falha == null)
                     {
-                        SyncStatusText.Text = "Sincronizado";
-                        SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Green;
+                        SyncStatusText.Text = monitorOk ? "Sincronizado" : "Monitor indisponível";
+                        if (!monitorOk) SyncStatusText.ToolTip = "Dados sincronizados. O painel não confirmou o contato.";
+                        SyncStatusIndicator.Fill = monitorOk ? AppColors.Success : AppColors.Accent;
                     }
                     else
                     {
-                        SyncStatusText.Text = "Falha na sincronizacao";
-                        SyncStatusIndicator.Fill = System.Windows.Media.Brushes.Red;
+                        SyncStatusText.Text = $"Falha: {falha}";
+                        SyncStatusIndicator.Fill = AppColors.Danger;
                     }
                 });
 
-                if (!pushSuccess || !pullSuccess || !stockSuccess)
-                {
-                    return (false, syncService.LastError);
-                }
-
+                if (falha != null) return (false, syncService.LastError);
+                if (!fila.Vazia) return (false, "Há operações novas na fila. Aguarde a próxima sincronização.");
                 return (true, string.Empty);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[Sincronizacao Silenciosa Error]: {ex.Message}");
+                if (!_escopo.Encerrado) Dispatcher.Invoke(() => {
+                    SyncStatusText.Text = "Falha na sincronização";
+                    SyncStatusIndicator.Fill = AppColors.Danger;
+                });
                 return (false, ex.Message);
             }
             finally
@@ -4617,7 +4633,94 @@ namespace PdvPadaria
             }
         }
 
-        private void RedeRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadRede();
+        private void RedeRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            _ = LoadRede();
+            _ = CarregarCaixasRede();
+        }
+
+        private bool _lendoCaixas;
+
+        private void RedeCaixas_Visibilidade(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if ((bool)e.NewValue) _ = CarregarCaixasRede();
+        }
+
+        private async Task CarregarCaixasRede()
+        {
+            if (_lendoCaixas || !RedeCaixasList.IsVisible || WindowState == WindowState.Minimized ||
+                _encerrandoEmCurso || _escopo.Encerrado || !_escopo.Sessao.EhDono) return;
+
+            _lendoCaixas = true;
+            RedeCaixasHora.Text = "Consultando os caixas…";
+            try
+            {
+                string url = EnvService.Get("SUPABASE_URL").TrimEnd('/');
+                string anon = EnvService.Get("SUPABASE_ANON_KEY");
+                using var req = new HttpRequestMessage(HttpMethod.Post, url + "/rest/v1/rpc/get_monitor_caixas");
+                req.Headers.Add("apikey", anon);
+                req.Headers.Add("Authorization", "Bearer " + anon);
+                req.Content = new StringContent(Newtonsoft.Json.JsonConvert.SerializeObject(
+                    new { p_email = _donoEmail, p_password = _donoPassword }), Encoding.UTF8, "application/json");
+                using var resp = await _redeHttp.SendAsync(req, _escopo.Sessao.Cancelamento);
+                resp.EnsureSuccessStatusCode();
+                var dados = Newtonsoft.Json.Linq.JObject.Parse(await resp.Content.ReadAsStringAsync());
+                if (_escopo.Encerrado || _encerrandoEmCurso) return;
+                if (dados["error"] != null || !(dados["lojas"] is Newtonsoft.Json.Linq.JArray lojas))
+                    throw new InvalidDataException();
+                var agora = (DateTimeOffset)dados["agora"]!;
+                RedeCaixasList.ItemsSource = lojas.Select(l => ResumoCaixas(l, agora)).ToList();
+                RedeCaixasHora.Text = lojas.Count == 0 ? "Nenhuma loja ativa." :
+                    $"Consulta às {agora.ToOffset(TimeSpan.FromHours(-3)):HH:mm:ss} · Horários de Brasília · Pendências no último contato";
+            }
+            catch (Exception)
+            {
+                if (_escopo.Encerrado || _encerrandoEmCurso) return;
+                RedeCaixasList.ItemsSource = null;
+                RedeCaixasHora.Text = "Monitoramento indisponível. Tente atualizar novamente.";
+            }
+            finally { _lendoCaixas = false; }
+        }
+
+        private static object ResumoCaixas(Newtonsoft.Json.Linq.JToken loja, DateTimeOffset agora)
+        {
+            string Hora(DateTimeOffset? d) => d?.ToOffset(TimeSpan.FromHours(-3)).ToString("dd/MM HH:mm") ?? "—";
+            var linhas = new List<string>();
+            int recentes = 0;
+            foreach (var c in (Newtonsoft.Json.Linq.JArray)loja["caixas"]!)
+            {
+                string terminal = (string?)c["terminal"] ?? "Caixa";
+                var contato = (DateTimeOffset?)c["contato"];
+                if (!contato.HasValue || contato > agora)
+                {
+                    linhas.Add($"{terminal} · Sem monitoramento");
+                    continue;
+                }
+                var sucesso = (DateTimeOffset?)c["sucesso"];
+                var vendas = (int?)c["vendas"];
+                var movimentos = (int?)c["movimentos"];
+                var idade = (agora - contato.Value).TotalMinutes;
+                if (idade <= 3) recentes++;
+                string estado;
+                if (idade > 10) estado = "Sem sinal";
+                else if (idade > 3) estado = "Atrasado";
+                else if ((string?)c["erro"] != null) estado = "Falha";
+                else if (vendas > 0 || movimentos > 0) estado = "Pendências";
+                else if (vendas == 0 && movimentos == 0 && sucesso >= agora.AddMinutes(-3) && sucesso <= agora)
+                    estado = "Em dia";
+                else estado = "Sem confirmação";
+                string versao = c["versao"]?.ToString() ?? "";
+                if (versao.Length > 0) terminal += " v" + versao;
+                linhas.Add($"{terminal} · {estado} · Contato {Hora(contato)} · Sincronização {Hora(sucesso)}" +
+                    $" · Vendas {vendas?.ToString() ?? "—"} · Movimentos {movimentos?.ToString() ?? "—"}");
+            }
+            if (linhas.Count == 0) linhas.Add("Sem monitoramento");
+            if (recentes > 1) linhas.Add("Mais de um caixa ativo. Confira o saldo de estoque da loja.");
+            var venda = (DateTime?)loja["ultimaVenda"];
+            string ultima = venda?.ToString("dd/MM/yyyy HH:mm") ?? "Nenhuma registrada";
+            if (venda.HasValue && (long?)loja["totalCentavos"] is long total) ultima += " · " + FormatBRL(total);
+            return new { Titulo = $"{loja["nome"]} · Última venda na nuvem · {ultima}", Resumo = string.Join("\n", linhas) };
+        }
 
         private void HighlightRedePeriodo(Button active)
         {

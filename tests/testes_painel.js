@@ -10,15 +10,20 @@ const elements = new Map();
 function el(id) {
   if (!elements.has(id)) elements.set(id, {
     value: '', innerHTML: '', textContent: '', dataset: {}, disabled: false,
-    classList: { add() {}, remove() {} }, focus() {}, selectedOptions: []
+    classList: { values:new Set(), add(c){this.values.add(c)}, remove(c){this.values.delete(c)}, contains(c){return this.values.has(c)} },
+    focus() {}, selectedOptions: []
   });
   return elements.get(id);
 }
 let input = { value: '25', focus() {} };
+let timerCaixas;
+const eventos = {};
 const context = vm.createContext({
   document: { getElementById: el, querySelectorAll: () => [],
+    addEventListener: (name,fn) => eventos[name] = fn,
     querySelector: () => ({ querySelector: () => input, dataset: {} }) },
-  navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0
+  navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0,
+  clearTimeout(){}, AbortController, setInterval: (fn,ms) => {assert.equal(ms,60000);timerCaixas=fn}
 });
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1], context);
 const run = code => vm.runInContext(code, context);
@@ -143,16 +148,67 @@ async function main() {
   assert.match(el('vendaModalBody').innerHTML, /Loja B/);
   assert.doesNotMatch(el('vendaModalBody').innerHTML, /Loja A/);
 
+  const agora = '2026-12-28T20:00:00Z';
+  const caixa = { terminal:'<img onerror=alert(1)>', versao:'1.1.19', vendas:0, movimentos:0,
+    sucesso:agora, contato:agora, ultimaVendaLocal:'2026-12-28T16:59:59' };
+  const monitor = { agora, lojas:[
+    {nome:'A & B', ultimaVenda:'2026-12-28T16:59:59', totalCentavos:1234, caixas:[]},
+    {nome:'Loja teste',caixas:[caixa,{...caixa, movimentos:2},{...caixa,erro:'estoque'},
+      {...caixa,contato:null, vendas:null, movimentos:null}]}
+  ]};
+  for(const [segundos,estado] of [[180,'Em dia'],[181,'Atrasado'],[600,'Atrasado'],[601,'Sem sinal']]){
+    const contato = new Date(Date.parse(agora)-segundos*1000).toISOString();
+    assert.equal(context.estadoCaixa({...caixa,contato,sucesso:contato},Date.parse(agora))[0],estado);
+  }
+  assert.equal(context.estadoCaixa({...caixa,sucesso:null},Date.parse(agora))[0],'Sem confirmação');
+  assert.equal(context.estadoCaixa({...caixa,vendas:null},Date.parse(agora))[0],'Sem confirmação');
+  const filaCaixas = [];
+  context.fetch = (url,req) => new Promise(resolve => filaCaixas.push({resolve,url,req}));
+  await timerCaixas();
+  el('tab-caixas').classList.add('on');
+  context.document.hidden = true;
+  await timerCaixas();
+  assert.equal(filaCaixas.length,0);
+  context.document.hidden = false;
+  const leitura = eventos.visibilitychange();
+  await timerCaixas();
+  await el('caixasReload').onclick();
+  assert.equal(filaCaixas.length,1);
+  assert.match(filaCaixas[0].url,/\/rpc\/get_monitor_caixas$/);
+  assert.deepEqual(Object.keys(JSON.parse(filaCaixas[0].req.body)),['p_email','p_password']);
+  filaCaixas[0].resolve({ok:true,json:async()=>monitor});
+  await leitura;
+  const lista = el('caixasLista').innerHTML;
+  assert.match(lista,/A &amp; B/);
+  assert.doesNotMatch(lista,/<img/);
+  assert.match(lista,/16:59:59/);
+  assert.match(lista,/17:00:00/);
+  assert.match(lista,/12,34/);
+  assert.match(lista,/Sem monitoramento/);
+  assert.match(lista,/Em dia/);
+  assert.match(lista,/Pendências/);
+  assert.match(lista,/Falha ao enviar o estoque/);
+  assert.match(lista,/Mais de um caixa/);
+  reply({error:'forbidden'});
+  await timerCaixas();
+  assert.match(el('caixasLista').innerHTML,/indisponível/);
+  assert.doesNotMatch(el('caixasLista').innerHTML,/Em dia/);
+  assert.equal(el('caixasReload').disabled,false);
+  context.fetch = () => new Promise(resolve => atrasadas.push(resolve));
   const vendasLogout = run('carregarVendas()');
   const paoLogout = run('carregarPao()');
   const detalheLogout = run("abrirVendaDetalhe('A')");
+  const caixasLogout = timerCaixas();
   el('sairBtn').onclick();
   responder(6, { vendas: [{ id: 'A', total_centavos: 100 }] });
   responder(7, { linhas: [{ produto: 'Pao loja A', loja: 'A' }] });
   responder(8, { loja: 'Loja A', itens: [], total_centavos: 100 });
-  await Promise.all([vendasLogout, paoLogout, detalheLogout]);
+  responder(9,monitor);
+  await Promise.all([vendasLogout, paoLogout, detalheLogout, caixasLogout]);
+  await timerCaixas();
+  assert.equal(atrasadas.length,10);
   assert.equal(context.window._vendas.length, 0);
-  for (const id of ['vendaLista', 'vendaResumo', 'paoLista', 'paoResumo', 'vendaModalBody'])
+  for (const id of ['vendaLista', 'vendaResumo', 'paoLista', 'paoResumo', 'vendaModalBody','caixasLista'])
     assert.equal(el(id).innerHTML, '', 'Logout descarta resposta antiga: ' + id);
 
   const events = {};
@@ -169,6 +225,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: erros HTTP/rede/JSON, escritas, botoes, estoque, corrida de lojas, totais e cache OK.');
+  console.log('Painel: erros HTTP/rede/JSON, escritas, botoes, estoque, corrida de lojas, caixas, totais e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

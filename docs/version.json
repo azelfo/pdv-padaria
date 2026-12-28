@@ -1,8 +1,8 @@
 {
-  "notes": "Prepara os componentes necessarios no Windows 7 SP1, incluindo reparacao da dependencia grafica. Instalador completo com .NET Framework 4.8 e atualizacoes Microsoft locais, controle de reinicios e retomada. Melhora o diagnostico de abertura e o prazo para baixar atualizacoes. PIX permanece manual; historico e configuracao da loja sao preservados.",
-  "version": "1.1.18",
+  "notes": "O painel do proprietário agora mostra a conexão dos caixas e as filas de vendas e estoque. O PDV envia pendências em lotes, economiza dados quando o catálogo não mudou e corrige o histórico offline. Os dados locais e a configuração da loja são preservados.",
+  "version": "1.1.19",
   "url": "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-  "sha256": "c9abf27adb1c36b345da72000a0c72216ff61d1aa4035f3fc8fcb83cc6aa8162",
-  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.18/Setup_PadariaVenancio_Completo.exe",
-  "fullSha256": "9d62372f6bbc9ca328e8a7c07b00d6b2737efd620b43e986dba4ab9a9d010902"
+  "sha256": "ce0abfa297bd908742f872d569c8eec5d782e3807a16e9d010e25b11efadb5c7",
+  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.19/Setup_PadariaVenancio_Completo.exe",
+  "fullSha256": "e8500e861edbc376d0e3fefe647a20649ab876e4f999d4d7e1831f542364b9ac"
 }

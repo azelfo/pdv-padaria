@@ -7,12 +7,14 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\PdvPadaria\Services\SyncService.cs" />
+    <Compile Include="..\..\PdvPadaria\Services\SyncService.Monitor.cs" />
     <Compile Include="..\..\PdvPadaria\Services\StoreIdentityService.cs" />
     <Compile Include="..\..\PdvPadaria\Services\EnvService.cs" />
     <Compile Include="..\..\PdvPadaria\Services\Sessao.cs" />
     <Compile Include="..\..\PdvPadaria\Services\EscopoDeSessao.cs" />
     <Compile Include="..\..\PdvPadaria\Models\*.cs" />
     <Compile Include="Program.cs" />
+    <Compile Include="Monitoramento.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />

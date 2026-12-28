@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -15,7 +16,7 @@ using PdvPadaria.Services;
 using SQLite;
 
 // Apenas SQLite em memoria, credenciais ficticias e HTTP em loopback; nunca le o .env real.
-class Program
+partial class Program
 {
     private static readonly DateTime Contagem = new DateTime(2026, 10, 12, 10, 0, 0);
     private static string pasta = string.Empty;
@@ -33,8 +34,12 @@ class Program
             await Ajustes(servidor);
             await TrocaDurantePull(servidor);
             await EncerramentoDuranteAck(servidor);
+            await FilaEmLotes(servidor);
+            await FalhaNoSegundoLote(servidor);
+            await CancelamentoDuranteEnvio(servidor);
             await TokenCapturado(servidor);
             await BarreiraDeEfeitos();
+            await Monitoramento(servidor);
             Console.WriteLine($"PASSA: {verificacoes} verificacoes locais de sincronizacao.");
         }
         finally
@@ -99,7 +104,7 @@ class Program
     {
         var pull = sync.PullUpdatesAsync("t", "a", semear);
         var req = await servidor.Receber();
-        Checa(req.Request.Url!.AbsolutePath.EndsWith("/pull_cadastros"), "RPC de leitura esperada");
+        Checa(req.Request.Url!.AbsolutePath.EndsWith(semear ? "/pull_cadastros" : "/pull_cadastros_condicional"), "RPC de leitura esperada");
         await ServidorLocal.Responder(req, JsonConvert.SerializeObject(dados,
             new JsonSerializerSettings { ContractResolver = new CamelCasePropertyNamesContractResolver() }));
         Checa(await pull.WaitAsync(TimeSpan.FromSeconds(5)), "pull deve funcionar: " + sync.LastError);
@@ -185,6 +190,113 @@ class Program
         Checa(!await envio.WaitAsync(TimeSpan.FromSeconds(5)), "envio em voo cancelado");
         Checa(!db.Find<Sale>("v").IsSynced, "ACK tardio nao apaga venda da fila");
         Checa(db.Table<StockMovement>().Where(m => !m.IsSynced).Count() == 1, "ACK tardio nao apaga movimento");
+    }
+
+    static async Task<(HttpListenerContext req, JObject dados)> ReceberLote(ServidorLocal servidor)
+    {
+        var req = await servidor.Receber();
+        Checa(req.Request.Url!.AbsolutePath.EndsWith("/push_vendas"), "fila usa push_vendas");
+        var json = JObject.Parse(await new StreamReader(req.Request.InputStream).ReadToEndAsync());
+        return (req, (JObject)json["p_payload"]!);
+    }
+
+    static async Task FilaEmLotes(ServidorLocal servidor)
+    {
+        Configurar(servidor);
+        var db = Banco();
+        using var sync = new SyncService(db, new Sessao("u", "DONO", "a", "t"));
+        db.Insert(new Sale { Id = "outra", StoreId = "b", TenantId = "t" });
+        Movimento(db, "SAIDA", 1, Contagem, loja: "b");
+        for (int i = 0; i < 200; i++)
+        {
+            var id = $"v{i}";
+            db.Insert(new Sale { Id = id, StoreId = "a", TenantId = "t", SaleDate = Contagem.AddSeconds(i) });
+            db.Insert(new SaleItem { SaleId = id, ProductId = "p", Quantity = 1 });
+            Movimento(db, "SAIDA", 1, Contagem, id, "VENDA");
+            if (i < 130) Movimento(db, "ENTRADA", 1, Contagem, i % 2 == 0 ? null : "");
+        }
+
+        Checa(!await sync.PushSalesAsync("t", "b"), "recusa loja fora da sessao");
+        int consultas = 0;
+        db.Tracer = sql => { if (sql.Contains("SELECT ", StringComparison.OrdinalIgnoreCase)) consultas++; };
+        db.Trace = true;
+        var envio = sync.PushSalesAsync("t", "a");
+        for (int lote = 0; lote < 4; lote++)
+        {
+            var (req, dados) = await ReceberLote(servidor);
+            var vendas = (JArray)dados["sales"]!;
+            var itens = (JArray)dados["items"]!;
+            var movs = (JArray)dados["movements"]!;
+            var ids = vendas.Select(v => (string)v["id"]!).ToHashSet();
+            Checa(ids.SetEquals(Enumerable.Range(lote * 50, 50).Select(i => $"v{i}")), "mais antigas primeiro");
+            Checa(itens.Count == 50 && itens.All(i => ids.Contains((string)i["saleId"]!)), "itens por lote");
+            Checa(movs.Count == 50 + Math.Clamp(130 - lote * 50, 0, 50)
+                && movs.All(m => (string?)m["storeId"] == "a")
+                && movs.Count(m => ids.Contains((string)m["saleId"]!)) == 50, "movimentos e avulsos da loja");
+            await ServidorLocal.Responder(req, JsonConvert.SerializeObject(
+                new { sales = vendas.Count, items = itens.Count, movements = movs.Count }));
+        }
+        Checa(await envio.WaitAsync(TimeSpan.FromSeconds(5)), "fila termina: " + sync.LastError);
+        db.Trace = false;
+        Console.WriteLine($"200 vendas e 130 movimentos avulsos em 4 lotes, {consultas} SELECTs.");
+        Checa(consultas > 0 && consultas <= 22, "leituras por lote, sem consultas por venda");
+        Checa(db.Table<Sale>().Where(v => !v.IsSynced).Single().StoreId == "b", "mantem venda da outra loja");
+        Checa(db.Table<StockMovement>().Where(m => !m.IsSynced).Single().StoreId == "b", "mantem movimento da outra loja");
+    }
+
+    static async Task FalhaNoSegundoLote(ServidorLocal servidor)
+    {
+        Configurar(servidor);
+        var db = Banco();
+        using var sync = new SyncService(db, new Sessao("u", "DONO", "a", "t"));
+        for (int i = 0; i < 51; i++) Movimento(db, "ENTRADA", 1, Contagem);
+        var envio = sync.PushSalesAsync("t", "a");
+        var (primeiro, dados) = await ReceberLote(servidor);
+        Checa(dados["movements"]!.Count() == 50, "limita avulsos mesmo sem vendas");
+        await ServidorLocal.Responder(primeiro, "{\"sales\":0,\"items\":0,\"movements\":50}");
+        var (segundo, resto) = await ReceberLote(servidor);
+        await ServidorLocal.Responder(segundo, "{\"error\":\"invalid_scope\",\"sales\":0,\"items\":0,\"movements\":1}");
+        Checa(!await envio, "erro em HTTP 200 interrompe fila");
+        var pendente = db.Table<StockMovement>().Where(m => !m.IsSynced).Single();
+        Checa(pendente.Id == (string?)resto["movements"]![0]!["id"], "somente o primeiro lote confirmado");
+        var retry = sync.PushSalesAsync("t", "a");
+        var (req, repetido) = await ReceberLote(servidor);
+        Checa(JToken.DeepEquals(resto, repetido), "retry preserva IDs e nao repete o lote aceito");
+        await ServidorLocal.Responder(req, "{\"sales\":0,\"items\":0,\"movements\":1}");
+        Checa(await retry && db.Find<StockMovement>(pendente.Id).IsSynced, "confirma pendente");
+        Movimento(db, "SAIDA", 1, Contagem, "sem-venda");
+        Checa(!await sync.PushSalesAsync("t", "a"), "movimento sem venda impede falso sucesso");
+    }
+
+    static async Task CancelamentoDuranteEnvio(ServidorLocal servidor)
+    {
+        Configurar(servidor);
+        var db = Banco();
+        using var sync = new SyncService(db, new Sessao("u", "DONO", "a", "t"));
+        Venda(db, Contagem);
+        Movimento(db, "SAIDA", 20, Contagem, "v", "VENDA");
+        foreach (var resposta in new[] {
+            "{\"sales\":0,\"items\":1,\"movements\":1}", "{\"sales\":1,\"items\":1,\"movements\":0}",
+            "{\"sales\":1,\"items\":2,\"movements\":1}", "{\"sales\":1,\"items\":-1,\"movements\":1}",
+            "{\"sales\":1,\"items\":0.5,\"movements\":1}", "{\"sales\":1,\"items\":1}", "{}" })
+        {
+            var tentativa = sync.PushSalesAsync("t", "a");
+            var (req, _) = await ReceberLote(servidor);
+            await ServidorLocal.Responder(req, resposta);
+            Checa(!await tentativa && !db.Find<Sale>("v").IsSynced
+                && !db.Table<StockMovement>().Single().IsSynced, "contagem invalida preserva lote: " + resposta);
+        }
+        var envio = sync.PushSalesAsync("t", "a");
+        var (antes, _) = await ReceberLote(servidor);
+        db.Execute("UPDATE Sale SET PaymentStatus='CANCELADO' WHERE Id='v'");
+        Movimento(db, "ENTRADA", 20, Contagem, "v", "CANCELAMENTO_VENDA");
+        await ServidorLocal.Responder(antes, "{\"sales\":1,\"items\":0,\"movements\":1}");
+        var (depois, dados) = await ReceberLote(servidor);
+        Checa(!db.Find<Sale>("v").IsSynced && (string?)dados["sales"]![0]!["paymentStatus"] == "CANCELADO"
+            && dados["movements"]!.Count() == 2, "cancelamento e estorno entram no proximo lote");
+        await ServidorLocal.Responder(depois, "{\"sales\":1,\"items\":0,\"movements\":2}");
+        Checa(await envio && db.Find<Sale>("v").IsSynced && db.Table<StockMovement>().Count(m => m.IsSynced) == 2,
+            "reenvio aceita itens ja gravados");
     }
 
     static async Task TokenCapturado(ServidorLocal servidor)

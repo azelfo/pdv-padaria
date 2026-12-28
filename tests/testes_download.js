@@ -35,7 +35,7 @@ async function carregar(manifesto, ok = true, agora = 1) {
   assert.equal(valido.consulta.cache, "no-store");
 
   const recusado = await carregar({ fullUrl: "javascript:alert(1)", url: "https://example.invalid/setup.exe" });
-  assert.match(recusado["baixar-completo"].href, /\/v1\.1\.18\/Setup_PadariaVenancio_Completo\.exe$/);
+  assert.match(recusado["baixar-completo"].href, /\/v1\.1\.19\/Setup_PadariaVenancio_Completo\.exe$/);
   assert.equal(recusado["baixar-padrao"].href, padrao);
   const indisponivel = await carregar({ version: "incorreta" }, false);
   assert.equal(indisponivel.versao.textContent, "Versão atual");

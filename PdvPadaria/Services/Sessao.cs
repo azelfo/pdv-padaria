@@ -38,6 +38,10 @@ namespace PdvPadaria.Services
         public string RedeId { get; }
         public DateTime AbertaEm { get; }
 
+        // Só o ciclo serializado desta sessão pode reaproveitar uma leitura já aplicada ao SQLite.
+        internal CadastrosDto? CadastrosAplicados { get; set; }
+        internal System.Collections.Generic.Dictionary<string, double>? SaldosConfirmados { get; set; }
+
         public Sessao(string usuarioId, string papel, string lojaId, string redeId)
         {
             Geracao = Guid.NewGuid().ToString("N");

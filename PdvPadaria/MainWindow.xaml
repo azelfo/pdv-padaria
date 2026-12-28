@@ -482,8 +482,8 @@
 
                         <!-- Indicador Sincronização -->
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <Ellipse x:Name="SyncStatusIndicator" Width="8" Height="8" Fill="#10b981" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="SyncStatusText" Text="Sincronizado" FontSize="11" Foreground="#94a3b8" TextTrimming="CharacterEllipsis" Width="140" VerticalAlignment="Center"/>
+                            <Ellipse x:Name="SyncStatusIndicator" Width="8" Height="8" Fill="{StaticResource Accent}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SyncStatusText" Text="Conectando..." FontSize="11" Foreground="{StaticResource TextMuted}" TextTrimming="CharacterEllipsis" Width="140" VerticalAlignment="Center"/>
                         </StackPanel>
 
                         <Button x:Name="SyncButton" Content="Sincronizar Agora" Padding="8,5" FontSize="11" FontWeight="SemiBold"
@@ -1762,6 +1762,23 @@
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding FatString}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                             </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,0,14" Effect="{StaticResource ElevCard}">
+                            <StackPanel>
+                                <TextBlock Text="CAIXAS DA REDE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSubtle}"/>
+                                <TextBlock x:Name="RedeCaixasHora" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0"/>
+                                <ItemsControl x:Name="RedeCaixasList" IsVisibleChanged="RedeCaixas_Visibilidade">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,10,0,0">
+                                                <TextBlock Text="{Binding Titulo}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Resumo}" FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" LineHeight="20"/>
+                                            </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

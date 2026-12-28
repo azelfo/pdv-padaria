@@ -140,6 +140,22 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 .tab-btn.on{color:var(--accent)}
 .tab-pane{display:none}
 .tab-pane.on{display:block}
+@media(max-width:360px){.tab-btn{padding-inline:3px}}
+
+/* -------- CAIXAS -------- */
+.caixas-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.caixas-head h2{font-size:19px}
+.caixas-head .btn-sm{font-size:14px}
+#caixasLista{overflow-wrap:anywhere;font-size:14px;line-height:1.5}
+#caixasLista h3{font-size:16px}
+#caixasLista .muted,#caixasHora{font-size:13px}
+.caixa{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.caixa-nome{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.caixa-nome .badge-status{margin:0;font-size:11px}
+.caixa-info{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin-top:6px;font-variant-numeric:tabular-nums}
+.caixa-info dt{color:var(--muted);font-size:12px}
+.caixa-aviso{color:var(--accent);margin-top:6px;font-size:13px}
+@media(min-width:640px){.caixa-info{grid-template-columns:1fr 1fr 1fr 1fr}}
 
 /* -------- ESTOQUE -------- */
 .estq-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
@@ -323,6 +339,17 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
       <div class="sub" id="atualizado"></div>
     </div>
 
+    <!-- ABA: CAIXAS -->
+    <div id="tab-caixas" class="tab-pane">
+      <div class="caixas-head">
+        <div><h2>Caixas da rede</h2><div class="muted" id="caixasHora" role="status"></div></div>
+        <button class="btn-sm" id="caixasReload">Atualizar</button>
+      </div>
+      <div id="caixasLista"></div>
+      <p class="sub">Atualização a cada minuto. Horários de Brasília.</p>
+      <p class="sub">Após 3 minutos sem contato, o caixa fica atrasado. Após 10, fica sem sinal. As pendências são as do último contato.</p>
+    </div>
+
     <!-- ABA: ESTOQUE -->
     <div id="tab-estoque" class="tab-pane">
       <div class="estq-header">
@@ -422,6 +449,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
     <button class="tab-btn" data-tab="estoque">
       <span class="tab-icon">📦</span>Estoque
     </button>
+    <button class="tab-btn" data-tab="caixas">
+      <span class="tab-icon" aria-hidden="true">🖥️</span>Caixas
+    </button>
   </nav>
 
 </div>
@@ -489,12 +519,12 @@ let detalheRequisicao = 0;
 
 const $ = id => document.getElementById(id);
 const brl = c => (c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-async function rpc(fn, body){
+async function rpc(fn, body, signal){
   try{
     const r = await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn, {
       method:"POST",
       headers:{ "apikey":ANON_KEY, "Authorization":"Bearer "+ANON_KEY, "Content-Type":"application/json" },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body), signal
     });
     const data = await r.json();
     if(!r.ok) return { error: data?.message || data?.error || `HTTP ${r.status}` };
@@ -562,6 +592,92 @@ async function carregar(){
   try{ renderDash(await buscar()); }
   catch(e){ $('dashErr').textContent=e.message; $('dashErr').classList.remove('hidden'); }
 }
+
+// ---- Caixas: o horário de referência é da nuvem, não do celular. ----
+const horaCaixa = new Intl.DateTimeFormat('pt-BR', {
+  timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'numeric',
+  hour:'2-digit', minute:'2-digit', second:'2-digit'
+});
+function dataCaixa(iso, local=false){
+  const ms = iso ? Date.parse(local ? iso+'-03:00' : iso) : NaN;
+  return Number.isFinite(ms) ? horaCaixa.format(ms) : '—';
+}
+function textoHtml(s){
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+const recente = idade=>idade>=0 && idade<=180000;
+function estadoCaixa(c, agora){
+  const idade = agora - Date.parse(c.contato);
+  if(!Number.isFinite(idade) || idade<0) return ['Sem monitoramento',''];
+  if(idade>600000) return ['Sem sinal','cancelado'];
+  if(!recente(idade)) return ['Atrasado','pendente'];
+  if(c.erro) return ['Falha','cancelado'];
+  if(c.vendas>0 || c.movimentos>0) return ['Pendências','pendente'];
+  if(c.vendas===0 && c.movimentos===0 && recente(agora-Date.parse(c.sucesso))) return ['Em dia','aprovado'];
+  return ['Sem confirmação','pendente'];
+}
+function renderCaixas(d){
+  const agora = Date.parse(d.agora);
+  if(d.error || !Number.isFinite(agora) || !Array.isArray(d.lojas)) throw new Error();
+  const etapas = { vendas:'enviar vendas', cadastros:'ler cadastros', estoque:'enviar o estoque', local:'ler o banco local' };
+  const numero = n=>Number.isSafeInteger(n) && n>=0 ? n : '—';
+  return d.lojas.map(l=>{
+    const venda = l.ultimaVenda ? dataCaixa(l.ultimaVenda,true) +
+      (Number.isSafeInteger(l.totalCentavos) ? ' · '+brl(l.totalCentavos) : '') : 'Nenhuma registrada';
+    const recentes = l.caixas.filter(c=>recente(agora-Date.parse(c.contato)));
+    const caixas = l.caixas.map(c=>{
+      const [estado,cor] = estadoCaixa(c,agora);
+      const etapa = Object.prototype.hasOwnProperty.call(etapas,c.erro) ? etapas[c.erro] : 'sincronizar';
+      return `<div class="caixa">
+        <div class="caixa-nome">
+          <b>${textoHtml(c.terminal || 'Caixa')} ${c.versao ? '<span class="muted">v'+textoHtml(c.versao)+'</span>' : ''}</b>
+          <span class="badge-status ${cor}">${estado}</span>
+        </div>
+        ${c.contato ? `<dl class="caixa-info">
+          <div><dt>Último contato</dt><dd>${dataCaixa(c.contato)}</dd></div>
+          <div><dt>Última sincronização</dt><dd>${dataCaixa(c.sucesso)}</dd></div>
+          <div><dt>Última venda local</dt><dd>${dataCaixa(c.ultimaVendaLocal,true)}</dd></div>
+          <div><dt>Pendências</dt><dd>${numero(c.vendas)} ${c.vendas===1?'venda':'vendas'} · ${numero(c.movimentos)} mov.</dd></div>
+        </dl>` : ''}
+        ${c.erro ? `<p class="caixa-aviso">Falha ao ${etapa}.</p>` : ''}
+      </div>`;
+    }).join('');
+    return `<section class="card">
+      <h3>${textoHtml(l.nome)}</h3>
+      <div class="muted">Última venda na nuvem · ${venda}</div>
+      ${recentes.length>1 ? '<p class="caixa-aviso">Mais de um caixa enviou dados nos últimos 3 minutos. Um pode sobrescrever o estoque do outro.</p>' : ''}
+      ${caixas || '<div class="caixa muted">Sem monitoramento. Nenhum caixa informou seu estado.</div>'}
+    </section>`;
+  }).join('') || '<p class="muted">Nenhuma loja ativa.</p>';
+}
+
+let leituraCaixas = null;
+async function carregarCaixas(){
+  if(leituraCaixas || document.hidden || $('dash').classList.contains('hidden') ||
+     !$('tab-caixas').classList.contains('on')) return;
+  const req = leituraCaixas = new AbortController();
+  const limite = setTimeout(()=>req.abort(),15000);
+  $('caixasReload').disabled = true;
+  $('caixasHora').textContent = 'Atualizando…';
+  try{
+    const d = await rpc('get_monitor_caixas', {p_email:creds.email, p_password:creds.senha},req.signal);
+    if(req!==leituraCaixas) return;
+    $('caixasLista').innerHTML = renderCaixas(d);
+    $('caixasHora').textContent = 'Consulta de '+dataCaixa(d.agora);
+  }catch{
+    $('caixasLista').innerHTML = '<div class="err">Monitoramento indisponível. Tente atualizar novamente.</div>';
+    $('caixasHora').textContent = 'Sem dados atuais';
+  }finally{
+    clearTimeout(limite);
+    if(req===leituraCaixas){
+      leituraCaixas = null;
+      $('caixasReload').disabled = false;
+    }
+  }
+}
+$('caixasReload').onclick = carregarCaixas;
+document.addEventListener('visibilitychange',carregarCaixas);
+setInterval(carregarCaixas,60000);
 
 // ---- Estoque ----
 function preencherSeletorLojas(){
@@ -854,6 +970,7 @@ $('entrarBtn').onclick = async ()=>{
     $('dash').classList.remove('hidden');
     $('oi').textContent = creds.email;
     renderDash(d);
+    carregarCaixas();
   }catch(e){
     $('loginErr').textContent = e.message; $('loginErr').classList.remove('hidden');
   }finally{
@@ -862,6 +979,11 @@ $('entrarBtn').onclick = async ()=>{
 };
 
 $('sairBtn').onclick = ()=>{
+  leituraCaixas?.abort();
+  leituraCaixas = null;
+  $('caixasReload').disabled = false;
+  $('caixasLista').innerHTML = '';
+  $('caixasHora').textContent = '';
   ++estqRequisicao;
   ++vendaRequisicao;
   ++paoRequisicao;
@@ -1197,6 +1319,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('on'));
     btn.classList.add('on');
     $('tab-'+btn.dataset.tab).classList.add('on');
+    if(btn.dataset.tab==='caixas') carregarCaixas();
     if(btn.dataset.tab==='estoque' && lojasList.length) preencherSeletorLojas();
     if(btn.dataset.tab==='vendas'){
       preencherSeletorVendaLojas();

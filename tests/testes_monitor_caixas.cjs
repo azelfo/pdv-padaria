@@ -1,0 +1,34 @@
+// PostgreSQL em memória, sem conexão a servidores ou leitura do .env.
+// PowerShell, na raiz:
+// $dir = Join-Path $env:TEMP ("pdv-sql-" + [guid]::NewGuid())
+// npm install --prefix $dir --no-save --ignore-scripts @electric-sql/pglite@0.6.4
+// node tests/testes_monitor_caixas.cjs $dir
+const {readFileSync} = require('node:fs');
+const {resolve} = require('node:path');
+const {createRequire} = require('node:module');
+const local = createRequire(resolve(process.argv[2] || __dirname, 'test.cjs'));
+const {PGlite} = local('@electric-sql/pglite');
+const {pgcrypto} = local('@electric-sql/pglite/contrib/pgcrypto');
+const sql = file => readFileSync(resolve(__dirname, file), 'utf8');
+
+async function main() {
+  const [setup, testes] = sql('testes_monitor_caixas.sql').split('-- APLICAR MIGRACAO');
+  const identidade = sql('../docs/supabase_rpcs.sql').match(
+    /CREATE OR REPLACE FUNCTION public\.loja_do_token\([\s\S]*?\n\$\$;/
+  );
+  if (!identidade || !testes) throw new Error('Fixture ou função de identidade ausente');
+  const migracao = sql('../docs/monitor-caixas.sql');
+  const db = new PGlite({extensions:{pgcrypto}});
+  try {
+    await db.exec(setup);
+    await db.exec(identidade[0]);
+    await db.exec(migracao);
+    await db.exec(migracao); // a reaplicação precisa preservar os dados anteriores
+    await db.exec(testes);
+    console.log('OK: monitor, autorização, isolamento, pendências, recebimento e atualização condicional.');
+  } finally { await db.close(); }
+}
+main().catch(e => {
+  console.error(e.message, e.detail || '', e.where || '', e.internalQuery || '');
+  process.exitCode = 1;
+});

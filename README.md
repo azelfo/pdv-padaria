@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.18`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.18/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.19`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.19/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -68,6 +68,18 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
 
+## Monitoramento dos caixas a partir da versão 1.1.19
+
+Em uma instalação que já possui as RPCs da versão 1.1.18, aplique [monitor-caixas.sql](docs/monitor-caixas.sql) antes de liberar o cliente. O arquivo preserva as funções antigas e as políticas existentes. O servidor grava em UTC o primeiro recebimento de vendas e movimentos a partir da migração. Os horários anteriores ficam como estavam.
+
+Entre como **DONO** e abra **Caixas** no painel web ou **Painel da Rede → Geral** no aplicativo. Os dados são atualizados a cada minuto com a tela visível. A última venda aprovada na nuvem é da loja inteira. As filas, o nome do terminal e do computador, a versão e a última venda local refletem o último contato de cada caixa. Não são enviados ao monitor os dados do cliente nem as mensagens brutas de erro.
+
+- **Sem monitoramento** indica que ainda não houve um informe dessa credencial. Um caixa antigo pode continuar enviando vendas normalmente.
+- **Em dia** exige contato e ciclo completo nos últimos três minutos, sem erro nem pendências. **Atrasado** aparece após três minutos e **Sem sinal** após dez, inclusive se o computador estiver desligado. As filas exibidas podem ter mudado desde o último contato.
+- **Falha** identifica a etapa que não foi concluída. Confira a internet e use **Sincronizar Agora**. Se o caixa informar uma credencial inválida, saia e entre novamente com internet e o usuário da loja. Preserve o SQLite e as pendências locais.
+
+O envio usa lotes de até 50 vendas e 50 movimentos avulsos. A leitura condicional reutiliza apenas o catálogo já aplicado na mesma sessão. A troca de loja continua exigindo a carga completa. Os saldos enviados ainda são absolutos. Evite dois caixas vendendo ao mesmo tempo na mesma loja. A versão alerta sobre terminais simultâneos e impede que um caixa ocioso sobrescreva um saldo divergente já conferido nessa sessão. A migração para movimentos individuais continua pendente até a retirada dos clientes antigos.
+
 ## Verificação das correções
 
 Testes locais, sem usar o banco ou credenciais das lojas:
@@ -82,6 +94,8 @@ node tests/testes_contrato_sql.js
 node tests/testes_download.js
 & .\tests\instalador\executar.ps1
 ```
+
+O [teste do monitor](tests/testes_monitor_caixas.cjs) inclui instruções de execução em PostgreSQL descartável na memória. Ele verifica a migração, o controle de acesso, o isolamento das redes, as confirmações e a leitura condicional.
 
 `py tests/testes_api.py` verifica a API real e o instalador publicado. Os cinco testes de leitura de catálogo continuam falhando enquanto a remoção das políticas `anon_read` aguarda a confirmação de atualização dos caixas, conforme `AGENTS.md`.
 

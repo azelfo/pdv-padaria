@@ -1,5 +1,5 @@
 ; Gere os dois pacotes com .\gerar-instaladores.ps1 (valida os redistribuíveis Microsoft).
-#define AppVersao "1.1.18"
+#define AppVersao "1.1.19"
 #ifndef PublishDir
   #define PublishDir "bin\Release\net48\publish"
 #endif

@@ -55,6 +55,13 @@ namespace PdvPadaria.Services
                 await _database.CreateTableAsync<StockMovement>();
                 await _database.CreateTableAsync<AppliedOwnerAdjustment>();
 
+                // As filas só precisam indexar pendências. Os itens também são lidos no histórico.
+                await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_Sale_Pendentes ON Sale(StoreId, SaleDate, Id) WHERE IsSynced = 0");
+                await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_Sale_LojaData ON Sale(StoreId, SaleDate) WHERE PaymentStatus = 'APROVADO'");
+                await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_SaleItem_SaleId ON SaleItem(SaleId)");
+                await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_StockMovement_SaleId ON StockMovement(SaleId)");
+                await _database.ExecuteAsync("CREATE INDEX IF NOT EXISTS IX_StockMovement_Pendentes ON StockMovement(StoreId, COALESCE(SaleId, ''), CreatedAt, Id) WHERE IsSynced = 0");
+
                 // Versões antigas criavam dados de demonstração no banco real. Não
                 // apagamos as linhas, pois vendas antigas podem referenciá-las; apenas
                 // desativamos os IDs conhecidos e deixamos a nuvem fornecer dados reais.
