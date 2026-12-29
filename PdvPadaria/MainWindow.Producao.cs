@@ -85,7 +85,8 @@ namespace PdvPadaria
         private async Task<JObject> RpcProducao(string funcao, JObject parametros)
         {
             var sessao = _escopo.Sessao;
-            if (!sessao.EhDono && !sessao.EhPadeiroMestre) throw new UnauthorizedAccessException();
+            if (!sessao.EhDono && !(sessao.EhPadeiroMestre && funcao is "get_producao" or "registrar_producao"))
+                throw new UnauthorizedAccessException();
             _escopo.GarantirAtivo();
             var corpo = new JObject(parametros)
             {
@@ -255,15 +256,17 @@ namespace PdvPadaria
                 : $"Informe quantidades inteiras em {produto.Unidade}.";
         }
 
-        private static decimal LerQuantidadeProducao(string texto, string unidade)
+        private static decimal LerQuantidadeProducao(string texto, string unidade) => LerMedida(texto, unidade, false);
+
+        private static decimal LerMedida(string texto, string unidade, bool aceitaZero)
         {
             string valor = texto.Trim().Replace(',', '.');
             int ponto = valor.IndexOf('.');
             if ((ponto >= 0 && (unidade != "KG" || ponto == valor.Length - 1 || valor.Length - ponto > 4)) ||
                 !decimal.TryParse(valor, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal qtd) ||
-                qtd <= 0 || qtd > 1000000)
-                throw new FormatException(unidade == "KG" ? "Informe de 0,001 a 1000000 KG, com até 3 casas decimais."
-                    : "Informe um número inteiro de 1 a 1000000.");
+                qtd < 0 || (!aceitaZero && qtd == 0) || qtd > 1000000)
+                throw new FormatException(unidade == "KG" ? $"Informe de {(aceitaZero ? "0" : "0,001")} a 1000000 KG, com até 3 casas decimais."
+                    : $"Informe um número inteiro de {(aceitaZero ? 0 : 1)} a 1000000.");
             return qtd;
         }
 
@@ -325,9 +328,12 @@ namespace PdvPadaria
 
         private void ProducaoRepetir_Click(object sender, RoutedEventArgs e) => _ = EnviarProducao();
 
-        private static bool RegistroConfirmado(JObject dados, string operacao) =>
+        private static bool OperacaoConfirmada(JObject dados, string operacao) =>
             dados["error"] == null && dados["success"]?.Type == JTokenType.Boolean && (bool)dados["success"]! &&
-            (string?)dados["operacao"] == operacao && dados["repetida"]?.Type == JTokenType.Boolean &&
+            (string?)dados["operacao"] == operacao && dados["repetida"]?.Type == JTokenType.Boolean;
+
+        private static bool RegistroConfirmado(JObject dados, string operacao) =>
+            OperacaoConfirmada(dados, operacao) &&
             (dados["saldo"]?.Type == JTokenType.Integer || dados["saldo"]?.Type == JTokenType.Float);
 
         private async Task EnviarProducao()

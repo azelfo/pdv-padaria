@@ -1908,6 +1908,169 @@
                     </StackPanel>
                   </ScrollViewer>
                 </TabItem>
+                <TabItem x:Name="ConferenciaTab" Header="Conferência" Visibility="Collapsed">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="Conferencia_Loaded" x:Name="ConferenciaPagina">
+                    <ScrollViewer.Resources>
+                        <DataTemplate x:Key="ColunasConferencia">
+                            <Grid Margin="14,4,14,8">
+                                <Grid.Resources>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Type.Caption}">
+                                        <Setter Property="TextAlignment" Value="Right"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </Style>
+                                </Grid.Resources>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="2.1*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding}" TextAlignment="Left"/>
+                                <TextBlock Grid.Column="1" Text="Enviado"/>
+                                <TextBlock Grid.Column="2" Text="Vendido"/>
+                                <TextBlock Grid.Column="3" Text="Desperdício"/>
+                                <TextBlock Grid.Column="4" Text="Sobra física"/>
+                                <TextBlock Grid.Column="5" Text="Esperado"/>
+                                <TextBlock Grid.Column="6" Text="Diferença"/>
+                            </Grid>
+                        </DataTemplate>
+                        <DataTemplate x:Key="LinhaConferencia">
+                            <Border Padding="10,8" BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderSoft}">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.Resources>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Type.Body}">
+                                                <Setter Property="TextAlignment" Value="Right"/>
+                                                <Setter Property="TextWrapping" Value="Wrap"/>
+                                                <Setter Property="Margin" Value="4,0"/>
+                                            </Style>
+                                        </Grid.Resources>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2.1*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Nome}" TextAlignment="Left" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Enviado}" Foreground="{StaticResource AccentLight}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Vendido}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Perda}" Foreground="{StaticResource DangerSoft}"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Sobra}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="5" Text="{Binding Esperado}"/>
+                                        <TextBlock Grid.Column="6" Text="{Binding Diferenca}" Foreground="{Binding Cor}" FontWeight="SemiBold"/>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Detalhes}" TextWrapping="Wrap" Margin="4,3" Style="{StaticResource Type.Caption}"/>
+                                    <TextBlock Text="{Binding Alerta}" TextWrapping="Wrap" Margin="4,0" Foreground="{StaticResource Accent}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ScrollViewer.Resources>
+                    <StackPanel Margin="0,0,12,0">
+                        <StackPanel x:Name="ConferenciaConsulta">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <DatePicker x:Name="ConferenciaDia" Language="pt-BR" Width="126" Height="36" Style="{StaticResource PremiumDatePicker}"
+                                                SelectedDateChanged="ConferenciaDia_Changed" AutomationProperties.Name="Dia da conferência"/>
+                                    <Button Content="Hoje" Style="{StaticResource ShortcutButton}" Click="ConferenciaHoje_Click" Margin="8,0"/>
+                                    <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="ConferenciaAtualizar_Click"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="Sobras e desperdício" Style="{StaticResource Type.Display}"/>
+                                    <TextBlock Text="Produtos de produção · Horário de Brasília" Style="{StaticResource Type.Caption}"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <Grid Margin="0,12,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="1.4*"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="ConferenciaLoja" Style="{StaticResource PremiumComboBox}" FontSize="14" Height="36" Margin="0,0,8,0"
+                                          SelectedValuePath="Id" DisplayMemberPath="Nome" SelectionChanged="ConferenciaFiltro_Changed" AutomationProperties.Name="Loja"/>
+                                <ComboBox Grid.Column="1" x:Name="ConferenciaProduto" Style="{StaticResource PremiumComboBox}" FontSize="14" Height="36"
+                                          SelectedValuePath="Id" DisplayMemberPath="Nome" SelectionChanged="ConferenciaFiltro_Changed" AutomationProperties.Name="Produto"/>
+                            </Grid>
+                        </StackPanel>
+                        <DockPanel Margin="0,4,0,10">
+                            <Button x:Name="ConferenciaRepetir" DockPanel.Dock="Right" Style="{StaticResource ShortcutButton}" Visibility="Collapsed"
+                                    Content="Tentar novamente" Click="ConferenciaRepetir_Click"/>
+                            <TextBlock x:Name="ConferenciaAviso" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <StackPanel x:Name="ConferenciaDados" Visibility="Collapsed">
+                            <Border Background="{StaticResource Surface}" CornerRadius="12" Padding="0,8,0,0">
+                                <StackPanel>
+                                    <ContentControl Content="Loja · medida" ContentTemplate="{StaticResource ColunasConferencia}" HorizontalContentAlignment="Stretch"/>
+                                    <ItemsControl x:Name="ConferenciaTotais" ItemTemplate="{StaticResource LinhaConferencia}"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Text="Enviado é o que a loja recebeu da produção. A diferença é a sobra física menos o esperado. O traço indica que faltam dados."
+                                       Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                            <TextBlock x:Name="ConferenciaTitulo" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <ContentControl Content="Produto · loja" ContentTemplate="{StaticResource ColunasConferencia}" HorizontalContentAlignment="Stretch"/>
+                            <ListBox x:Name="ConferenciaItens" SelectionChanged="ConferenciaItem_Changed" MaxHeight="260" ItemTemplate="{StaticResource LinhaConferencia}"
+                                     Background="{StaticResource BgBase}" BorderBrush="{StaticResource BorderSoft}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Linha" Background="Transparent"><ContentPresenter/></Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Linha" Property="Background" Value="{StaticResource SurfaceHover}"/></Trigger>
+                                                        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Linha" Property="Background" Value="{StaticResource AccentTint}"/></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                            <Border x:Name="ConferenciaEditor" Visibility="Collapsed" Background="{StaticResource Surface}" CornerRadius="12" Margin="0,12,0,0" Padding="16">
+                                <StackPanel>
+                                    <TextBlock x:Name="ConferenciaSelecao" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <ComboBox x:Name="ConferenciaAcao" Style="{StaticResource PremiumComboBox}" Width="158" Height="36" FontSize="14"
+                                                  SelectionChanged="ConferenciaAcao_Changed" AutomationProperties.Name="Tipo de registro">
+                                            <ComboBoxItem Content="Sobra física" Tag="SOBRA"/>
+                                            <ComboBoxItem Content="Desperdício" Tag="PERDA"/>
+                                        </ComboBox>
+                                        <TextBlock x:Name="ConferenciaUnidade" Style="{StaticResource Type.Body}" Margin="14,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="ConferenciaQuantidade" Width="108" Height="36" TextAlignment="Right" Padding="8,5" TextChanged="ConferenciaPrevia_Changed"
+                                                 Background="{StaticResource BgBase}" Style="{StaticResource RoundedInputBox}" AutomationProperties.Name="Quantidade"/>
+                                        <TextBlock x:Name="ConferenciaMotivoRotulo" Style="{StaticResource Type.Body}" Margin="14,0,6,0" VerticalAlignment="Center"/>
+                                        <TextBox x:Name="ConferenciaMotivo" MaxLength="160" Height="36" TextChanged="ConferenciaPrevia_Changed" Padding="8,5"
+                                                 Background="{StaticResource BgBase}" Style="{StaticResource RoundedInputBox}" AutomationProperties.Name="Motivo"/>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <Button x:Name="ConferenciaSalvar" DockPanel.Dock="Right" Click="ConferenciaSalvar_Click" Background="{StaticResource Accent}"
+                                                Foreground="{StaticResource BgBase}" FontWeight="SemiBold" Margin="12,0,0,0" BorderThickness="0" Padding="14,10" Cursor="Hand"/>
+                                        <TextBlock x:Name="ConferenciaPrevia" Style="{StaticResource Type.Body}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock x:Name="ConferenciaHistoricoTitulo" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,16,0,4"/>
+                            <ItemsControl x:Name="ConferenciaHistorico">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Registro}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Detalhe}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                  </ScrollViewer>
+                </TabItem>
               </TabControl>
             </TabItem>
 

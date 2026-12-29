@@ -115,6 +115,7 @@ namespace PdvPadaria
                 _donoEmail = loginEmail;
                 _donoPassword = loginPassword;
                 ProducaoEquipe.Visibility = Visibility.Visible;
+                ConferenciaTab.Visibility = Visibility.Visible;
             }
 
             OperatorNameText.Text = CurrentUser.Name;
@@ -2387,7 +2388,7 @@ namespace PdvPadaria
             // de login.
             if (_sessaoEncerrada) return true;
             if (_encerrandoEmCurso) return false;
-            if (!PodeSairDaProducao()) return false;
+            if (!PodeSairDaProducao() || !PodeSairDaConferencia()) return false;
             _encerrandoEmCurso = true;
             IsEnabled = false;
 
@@ -4979,13 +4980,13 @@ namespace PdvPadaria
             return q.ToString("0.###", new System.Globalization.CultureInfo("pt-BR"));
         }
 
-        // Reconstrói apenas as lojas, preservando Geral e Produção.
+        // Reconstrói apenas as lojas, preservando as abas fixas e a seleção em edição.
         private void BuildLojaTabs(List<RedeLojaView> lojas)
         {
             string? selecionada = (RedeSubTabs.SelectedItem as TabItem)?.Tag as string;
 
-            for (int i = RedeSubTabs.Items.Count - 1; i >= 2; i--)
-                RedeSubTabs.Items.RemoveAt(i);
+            for (int i = RedeSubTabs.Items.Count - 1; i >= 0; i--)
+                if (RedeSubTabs.Items[i] is TabItem { Content: LojaDetalheVM }) RedeSubTabs.Items.RemoveAt(i);
 
             var template = (DataTemplate)RedeSubTabs.FindResource("LojaDetalheTemplate");
             foreach (var loja in lojas)

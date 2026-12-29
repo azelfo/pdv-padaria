@@ -1,8 +1,8 @@
 {
-  "notes": "Produção e expedição centralizadas. Atualize todos os caixas antes da primeira fornada ou distribuição. O estoque chega às lojas pela sincronização, sem confirmação local.",
-  "version": "1.1.22",
+  "notes": "Conferência diária por loja e produto no painel do proprietário. Registre o desperdício com motivo e compare a sobra física com o esperado após envios e vendas.",
+  "version": "1.1.23",
   "url": "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-  "sha256": "47063accf454a8bdcfdab018d67d4de2f92302fb17bddb903f3b85b137facd14",
-  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.22/Setup_PadariaVenancio_Completo.exe",
-  "fullSha256": "067a0fcca3acaf9829c888cafe09bde357e6caa5c72601d6a59bcc1309747eda"
+  "sha256": "d419a6a71dc55ad5b26cf3d015c605014a2ad6818eebab9286f55af4b00ad971",
+  "fullUrl": "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.23/Setup_PadariaVenancio_Completo.exe",
+  "fullSha256": "4eb8806277eac00c28c841e5e8fb4bd94ac39ca758085076895ba45baa7c631d"
 }

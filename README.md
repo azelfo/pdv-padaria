@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.22`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.22/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.23`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.23/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -67,6 +67,21 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 ## Estrutura do banco
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
+
+## Conferência por loja na versão 1.1.23
+
+Aplique [conferencia.sql](docs/conferencia.sql) depois de [producao.sql](docs/producao.sql). A implantação guarda uma referência dos saldos existentes por loja e produto de produção. Preserve as configurações e o SQLite dos caixas. Antes de lançar perdas, atualize todos os caixas para 1.1.23 e confira as filas de venda e estoque em **Caixas**.
+
+No painel web, o dono abre **Produção → Conferência**. No Windows, entra pelo **Entrar no Caixa** e abre **Painel da Rede → Conferência**. A visão restrita **Entrar na Produção** continua exclusiva para fornadas e expedições. O mestre e os demais funcionários não têm acesso à conferência.
+
+1. Selecione o dia de Brasília, a loja e o produto. **Enviado** é o que a produção destinou à loja. **Expedido** é a saída da origem. Entram no cálculo somente vendas aprovadas, pela data da venda.
+2. Registre os **desperdícios** do dia com motivo e quantidade. A perda reduz o estoque do produto na loja escolhida e o caixa recebe a baixa na sincronização. Não lance a mesma perda pelo ajuste de estoque.
+3. Depois da última venda e das perdas, conte os itens aproveitáveis e registre a **sobra física**, mesmo que seja zero. A contagem não altera o saldo de venda. Uma nova contagem mantém o histórico. Se houver movimento posterior, confira de novo.
+4. Compare a sobra física com o esperado. O esperado parte da abertura, soma envios recebidos, fornadas e outros ajustes com sinal, depois desconta vendas, expedições e desperdícios. Uma diferença negativa indica falta e uma positiva indica excesso. Uma contagem ausente ou desatualizada, ou a falta de uma base de cálculo, deixa a diferença em aberto. Revise as vendas pendentes antes de concluir que há uma perda.
+
+A contagem física anterior serve de referência para o dia seguinte, incorporando movimentos posteriores. Uma definição absoluta de estoque ou a implantação durante o dia inicia uma nova base no horário indicado. Nesse caso, o esperado só considera movimentos posteriores à base, e os totais continuam cobrindo o dia inteiro. Consultas de datas passadas não usam o estoque atual para inventar um saldo histórico.
+
+O histórico registra o autor, o horário e o motivo. Só é possível lançar no dia corrente. Se faltar confirmação, tente novamente na mesma tela para reutilizar o identificador. Se já saiu, consulte o histórico antes de repetir. Se o saldo mudou, atualize a consulta.
 
 ## Produção e expedição na versão 1.1.22
 

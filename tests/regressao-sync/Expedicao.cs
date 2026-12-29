@@ -50,6 +50,27 @@ partial class Program
                 "0,300 kg cobre as saídas pendentes de 0,100 e 0,200 kg sem saldo residual");
         }
 
+        {
+            var db = Banco();
+            using var sync = new SyncService(db, new Sessao("u", "ATENDENTE", "a", "t"));
+            db.Execute("UPDATE Product SET LocalStockQuantity=90 WHERE Id='p'");
+            Movimento(db, "SAIDA", 10, Contagem.AddMinutes(-10), "v", "VENDA");
+            var dados = Saida();
+            dados.OwnerAdjustments![0].IsWaste = true;
+            dados.OwnerAdjustments[0].QuantityRemoved = null;
+            Checa(!await Reler(sync, dados) && db.Find<Product>("p").LocalStockQuantity == 90,
+                "perda sem quantidade de saída não substitui o saldo");
+            dados.OwnerAdjustments[0].QuantityRemoved = 20;
+            await Puxar(servidor, sync, dados);
+            await Puxar(servidor, sync, dados);
+            var perda = db.Table<StockMovement>().Where(m => m.Reason == "PERDA").Single();
+            Checa(perda.Type == "SAIDA" && perda.Quantity == 20 && perda.IsSynced &&
+                perda.BalanceBefore == 90 && perda.BalanceAfter == 70 && db.Find<Product>("p").LocalStockQuantity == 70,
+                "perda lançada pelo dono baixa só uma vez, preserva a venda offline e identifica o motivo");
+            Checa(db.Table<StockMovement>().Where(m => !m.IsSynced).Count() == 1 &&
+                db.Table<AppliedOwnerAdjustment>().Count() == 1, "só a venda local continua pendente");
+        }
+
         foreach (bool semear in new[] { true, false })
         {
             using var sync = new SyncService(Banco(), new Sessao("u", "ATENDENTE", "a", "t"));

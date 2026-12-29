@@ -579,7 +579,7 @@ namespace PdvPadaria.Services
                     categories == null || cadastros.OwnerAdjustments == null ||
                     storeProducts.Any(p => p.StoreId != storeId) || products.Any(p => p.TenantId != tenantId) ||
                     categories.Any(c => c.TenantId != tenantId) || breadConfigs.Any(b => b.StoreId != storeId) ||
-                    cadastros.OwnerAdjustments.Any(a => a.TemDelta &&
+                    cadastros.OwnerAdjustments.Any(a => (a.IsWaste == true && !a.QuantityRemoved.HasValue) || a.TemDelta &&
                         (string.IsNullOrWhiteSpace(a.Id) || string.IsNullOrWhiteSpace(a.ProductId) ||
                          a.QuantityAdded is double extra && (extra < 0 || double.IsNaN(extra) || double.IsInfinity(extra)) ||
                          a.QuantityRemoved is double saida && (a.QuantityAdded.HasValue || !(saida > 0) || double.IsInfinity(saida)))))
@@ -593,7 +593,7 @@ namespace PdvPadaria.Services
 
                 var stockMap = storeProducts.ToDictionary(sp => sp.ProductId);
                 if (cadastros.OwnerAdjustments.Any(a => a.QuantityRemoved.HasValue && !stockMap.ContainsKey(a.ProductId)))
-                    throw new InvalidOperationException("Expedição sem saldo da loja no catálogo. Confira o estoque antes de continuar.");
+                    throw new InvalidOperationException("Saída sem saldo da loja no catálogo. Confira o estoque antes de continuar.");
                 // Uma aplicação parcial não pode validar o cache anterior no próximo ciclo.
                 Sessao.ExecutarSeAtiva(() => { Sessao.CadastrosAplicados = null; });
 
@@ -722,7 +722,7 @@ namespace PdvPadaria.Services
                         {
                             DateTime ajusteEm = aj.CreatedAt.Kind == DateTimeKind.Utc
                                 ? aj.CreatedAt.ToLocalTime() : aj.CreatedAt;
-                            // Entradas e expedições preservam as vendas locais, mesmo antes do envio.
+                            // A baixa por desperdício, como a expedição, preserva as vendas locais.
                             double saldoAnterior = prod.LocalStockQuantity;
                             double saldoFinal = aj.TemDelta
                                 ? (double)((decimal)saldoAnterior + (decimal)(aj.QuantityAdded ?? 0) - (decimal)(aj.QuantityRemoved ?? 0))
@@ -736,7 +736,8 @@ namespace PdvPadaria.Services
                                     _dbConnection.Insert(new AppliedOwnerAdjustment { Id = aj.Id });
                                     continue;
                                 }
-                                throw new InvalidOperationException($"Estoque insuficiente para a expedição de {prod.Name}. " +
+                                var acao = aj.IsWaste == true ? "registrar o desperdício" : "a expedição";
+                                throw new InvalidOperationException($"Estoque insuficiente para {acao} de {prod.Name}. " +
                                     $"Saldo local de {saldoAnterior} e saída de {aj.QuantityRemoved}. Confira as vendas e registre a contagem física da loja.");
                             }
                             if (double.IsInfinity(saldoFinal) || double.IsNaN(saldoFinal))
@@ -762,7 +763,7 @@ namespace PdvPadaria.Services
                                     TenantId = tenantId,
                                     Type = saldoFinal >= saldoAnterior ? "ENTRADA" : "SAIDA",
                                     Quantity = Math.Abs(saldoFinal - saldoAnterior),
-                                    Reason = aj.QuantityRemoved.HasValue ? "EXPEDICAO" : "AJUSTE_DONO",
+                                    Reason = aj.IsWaste == true ? "PERDA" : aj.QuantityRemoved.HasValue ? "EXPEDICAO" : "AJUSTE_DONO",
                                     CreatedAt = ajusteEm,
                                     IsSynced = true,
                                     SyncedAt = DateTime.Now,
@@ -795,7 +796,7 @@ namespace PdvPadaria.Services
         {
             decimal deltaDepois = _dbConnection.Query<StockMovement>(
                     "SELECT * FROM StockMovement WHERE ProductId = ? AND StoreId = ? " +
-                    "AND CreatedAt > ? AND (Reason IS NULL OR Reason NOT IN ('AJUSTE_DONO','EXPEDICAO'))",
+                    "AND CreatedAt > ? AND (Reason IS NULL OR Reason NOT IN ('AJUSTE_DONO','EXPEDICAO','PERDA'))",
                     aj.ProductId, storeId, ajusteEm)
                 .Sum(DeltaDoMovimento);
 
@@ -942,6 +943,7 @@ namespace PdvPadaria.Services
         // Ambos nulos identificam contagem absoluta ou ajuste legado.
         public double? QuantityAdded { get; set; }
         public double? QuantityRemoved { get; set; }
+        public bool? IsWaste { get; set; }
         internal bool TemDelta => QuantityAdded.HasValue || QuantityRemoved.HasValue;
         public string Id { get; set; } = string.Empty;
         public string ProductId { get; set; } = string.Empty;

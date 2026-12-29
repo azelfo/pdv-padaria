@@ -46,6 +46,147 @@ function stock() {
   context.btn = button();
 }
 
+async function testarConferencia() {
+  const fetchAnterior = context.fetch, hoje = run('diaBrasilia()');
+  const lojas = [{id:'l',nome:'Loja <b>A</b>',origem:false,sincronizacao:'SEM_SINAL'},
+    {id:'o',nome:'Origem',origem:true,sincronizacao:'EM_DIA'}];
+  const base = {lojaId:'l',produtoId:'p',produto:'Pão <b>1</b>',unidade:'UN',ativo:true,inicial:5,enviado:10,
+    vendido:3,produzido:0,expedido:0,reposicao:-1,desperdicio:1,esperado:10,sobra:8,diferenca:-2,
+    desatualizada:false,baseEm:'2026-08-13T13:00:00Z',saldoAtual:10,revisao:'v1'};
+  const linhas = [
+    {...base,produtoId:'z',produto:'Abacaxi',inicial:0,enviado:0,vendido:0,reposicao:0,desperdicio:0,
+      esperado:null,sobra:null,diferenca:null,baseEm:null,saldoAtual:null},
+    base,
+    {...base,produtoId:'b',produto:'Biscoito',sobra:13,diferenca:3},
+    {...base,produtoId:'k',produto:'Bolo',unidade:'KG',sobra:9.75,diferenca:-0.25},
+    {...base,lojaId:'o',produtoId:'i',produto:'Inativo',ativo:false,sobra:null,diferenca:null,esperado:null,inicial:null,baseEm:null},
+    {...base,lojaId:'o',produzido:20,expedido:12,enviado:0,desatualizada:true,diferenca:null},
+    {...base,lojaId:'o',produtoId:'b',produto:'Biscoito',sobra:4,diferenca:-6}
+  ];
+  const registros = [{lojaId:'l',produtoId:'p',acao:'PERDA',quantidade:1,motivo:'Pão <b>quebrado</b>',autor:'Ana <b>A</b>',criadoEm:'2026-08-13T15:03:00Z'}];
+  let leitura = {}, gravar = p=>({success:true,repetida:false,operacao:p.p_operacao});
+  const escritos = [], consultas = [];
+  context.fetch = async (url,req)=>{
+    const p = JSON.parse(req.body);
+    let res;
+    if(url.endsWith('/get_conferencia_lojas')){
+      consultas.push(p.p_dia);
+      res = {perfil:'DONO',usuarioId:'dono',redeId:'r',dia:p.p_dia,hoje,lojas,linhas,registros,...leitura};
+    }else if(url.endsWith('/registrar_conferencia')){
+      escritos.push(p);
+      res = await gravar(p);
+    }else return fetchAnterior(url,req);
+    return {ok:true,json:async()=>structuredClone(res)};
+  };
+  assert.ok(!el('prAbaConferencia').classList.contains('hidden'));
+  await el('prAbaConferencia').onclick();
+  assert.deepEqual(consultas,[hoje]);
+  const lista = el('cfLista').innerHTML;
+  assert.match(lista,/Totais · UN/);
+  assert.match(lista,/Falta · 2/);
+  assert.match(lista,/Excesso · 3/);
+  assert.match(lista,/Totais · KG[\s\S]+Falta · 0,25/);
+  assert.match(lista,/Sem saldo e sem movimento \(1\)/);
+  assert.match(lista,/Sobra parcial<\/span><strong>4<\/strong>/);
+  assert.match(lista,/Sobra parcial de 1 de 3 produtos/);
+  assert.match(lista,/2 de 2 produto/);
+  assert.match(lista,/Base às 10:00/);
+  assert.match(lista,/Outros ajustes<\/span><strong>-1/);
+  assert.match(lista,/sem sinal/);
+  assert.match(lista,/Conte novamente/);
+  assert.match(lista,/Sem base de estoque/);
+  assert.ok(el('cfProduto').innerHTML.indexOf('Pão')<el('cfProduto').innerHTML.indexOf('Abacaxi'));
+  assert.match(el('cfHistorico').innerHTML,/12:03 · Ana/);
+  for(const id of ['cfLista','cfHistorico','cfProduto','cfLoja']) assert.doesNotMatch(el(id).innerHTML,/<b>/);
+  const selecionar = i=>el('cfLista').onclick({target:{dataset:{conferir:String(i)}}});
+  selecionar(4);
+  assert.ok(el('cfRegistro').classList.contains('hidden'));
+  assert.doesNotMatch(el('cfHistorico').innerHTML,/Ana/);
+  selecionar(1);
+  el('cfDia').value='2025-03-01';
+  await el('cfDia').onchange();
+  assert.equal(consultas.at(-1),'2025-03-01');
+  assert.ok(el('cfRegistro').classList.contains('hidden'));
+  el('cfQtd').value='7';
+  await el('cfSalvar').onclick();
+  assert.equal(escritos.length,0);
+  await el('cfHoje').onclick();
+  assert.ok(!el('cfRegistro').classList.contains('hidden'));
+  const quantidade = v=>{el('cfQtd').value=v;el('cfQtd').oninput()};
+  for(const v of ['','1,5','-1','1e3','1000001']){
+    quantidade(v);
+    assert.ok(el('cfSalvar').disabled);
+  }
+  quantidade('0');
+  assert.match(el('cfPrevia').textContent,/Falta de 10 UN/);
+  context.confirm=()=>false;
+  await el('cfSalvar').onclick();
+  assert.equal(escritos.length,0);
+  context.confirm=()=>true;
+  await Promise.all([el('cfSalvar').onclick(),el('cfSalvar').onclick()]);
+  assert.equal(escritos.length,1);
+  assert.equal(escritos[0].p_quantidade,0);
+  assert.equal(escritos[0].p_acao,'SOBRA');
+  assert.equal(escritos[0].p_revisao,'v1');
+  assert.match(el('cfStatus').textContent,/sem alterar o estoque/);
+  selecionar(3);
+  el('cfAcao').value='PERDA';
+  el('cfAcao').onchange();
+  el('cfMotivo').value='quebrou';
+  for(const v of ['0','10,01','1,0001']){
+    quantidade(v);
+    assert.ok(el('cfSalvar').disabled);
+  }
+  quantidade('0,251');
+  assert.match(el('cfPrevia').textContent,/9,749 KG/);
+  el('cfMotivo').value='a b';
+  await el('cfSalvar').onclick();
+  assert.equal(escritos.length,1);
+  el('cfMotivo').value='danificado';
+  gravar = ()=>{throw new Error('conexão perdida')};
+  await el('cfSalvar').onclick();
+  assert.ok(!el('cfRepeticao').classList.contains('hidden'));
+  assert.equal(escritos[1].p_acao,'PERDA');
+  assert.equal(escritos[1].p_quantidade,0.251);
+  assert.equal(escritos[1].p_produto_id,'k');
+  assert.equal(escritos[1].p_loja_id,'l');
+  linhas[3].revisao='v2';
+  await el('prAtualizar').onclick();
+  gravar = ()=>({success:true,repetida:true,operacao:'incorreta'});
+  await el('cfRepetir').onclick();
+  assert.ok(!el('cfRepeticao').classList.contains('hidden'));
+  gravar = p=>({success:true,repetida:true,operacao:p.p_operacao});
+  await el('cfRepetir').onclick();
+  assert.deepEqual(escritos[1],escritos[3]);
+  assert.match(el('cfStatus').textContent,/já estava registrado/);
+  assert.ok(el('cfRepeticao').classList.contains('hidden'));
+  selecionar(1);
+  gravar = ()=>({error:'stale_balance'});
+  quantidade('2');
+  const antes = consultas.length;
+  await el('cfSalvar').onclick();
+  assert.equal(consultas.length,antes+1);
+  assert.match(el('cfStatus').textContent,/movimentos mudaram/);
+  leitura={redeId:'outra'};
+  await el('prAtualizar').onclick();
+  assert.equal(el('cfLista').innerHTML,'');
+  assert.ok(el('cfRegistro').classList.contains('hidden'));
+  leitura={};
+  await el('prAtualizar').onclick();
+  let concluir;
+  gravar = p=>new Promise(resolve=>{concluir=()=>resolve({success:true,repetida:false,operacao:p.p_operacao})});
+  quantidade('3');
+  const tardia = el('cfSalvar').onclick();
+  el('sairBtn').onclick();
+  concluir();
+  await tardia;
+  assert.equal(run('tentativaConferencia'),null);
+  assert.equal(run('conferencia'),null);
+  assert.equal(el('cfStatus').textContent,'');
+  assert.equal(el('cfHistorico').innerHTML,'');
+  context.fetch = fetchAnterior;
+}
+
 async function testarProducao() {
   const log = [];
   const requests = fn=>log.filter(x=>x.nome===fn);
@@ -75,7 +216,7 @@ async function testarProducao() {
     const dono = p.p_email==='dono@example.org', mestre = p.p_email==='ana@example.org';
     if(nome==='get_dashboard_rede') corpo = mestre ? {error:'forbidden'} : rede;
     if(nome==='get_producao') corpo = revogado || !dono && !mestre ? {error:'forbidden'} :
-      {perfil:dono?'DONO':'MESTRE',dia:p.p_dia,origem,lojas,produtos,registros,...dono && {funcionarios}};
+      {perfil:dono?'DONO':'MESTRE',usuarioId:dono?'dono':'ana',redeId:'r',dia:p.p_dia,origem,lojas,produtos,registros,...dono && {funcionarios}};
     if(nome==='registrar_producao') corpo = await registrar(p);
     if(nome==='gerir_equipe_producao') corpo = await gerir(p);
     return {ok:true,json:async()=>structuredClone(corpo)};
@@ -157,14 +298,17 @@ async function testarProducao() {
   assert.equal(requests('gerir_equipe_producao').at(-1).p_acao,'CRIAR');
   assert.equal(requests('gerir_equipe_producao').at(-1).p_dados.lojaId,'0');
   assert.equal(el('prSenha').value,'');
-  el('sairBtn').onclick();
+  await testarConferencia();
   for(const id of ['lojas','prFuncionario','prPorLoja','prHistorico']) assert.equal(el(id).innerHTML,'');
 
   await entrar('ana');
   assert.ok(el('abasRede').classList.contains('hidden'));
   assert.ok(el('tab-producao').classList.contains('on'));
   assert.ok(el('prAbaEquipe').classList.contains('hidden'));
+  assert.ok(el('prAbaConferencia').classList.contains('hidden'));
   const chamadas = log.length;
+  await el('prAbaConferencia').onclick();
+  await el('cfSalvar').onclick();
   await run("abrirAba('vendas')");
   await el('prCriar').onclick();
   await timerCaixas();
@@ -467,6 +611,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: estoque, categorias, conferência, lojas, caixas, produção, equipe, sessão, totais e cache OK.');
+  console.log('Painel: estoque, categorias, pão, conferência por loja, perdas, sobras, caixas, produção, equipe, sessão, totais e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

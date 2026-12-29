@@ -1,15 +1,15 @@
 {
-  "version": "1.1.22",
+  "version": "1.1.23",
   "installers": [
     {
       "file": "Setup_PadariaVenancio.exe",
-      "bytes": 7147290,
-      "sha256": "47063accf454a8bdcfdab018d67d4de2f92302fb17bddb903f3b85b137facd14"
+      "bytes": 7155559,
+      "sha256": "d419a6a71dc55ad5b26cf3d015c605014a2ad6818eebab9286f55af4b00ad971"
     },
     {
       "file": "Setup_PadariaVenancio_Completo.exe",
-      "bytes": 233275277,
-      "sha256": "067a0fcca3acaf9829c888cafe09bde357e6caa5c72601d6a59bcc1309747eda"
+      "bytes": 233283535,
+      "sha256": "4eb8806277eac00c28c841e5e8fb4bd94ac39ca758085076895ba45baa7c631d"
     }
   ]
 }

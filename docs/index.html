@@ -166,7 +166,29 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 #prSalvar{margin-top:10px}
 #prCadastro summary{cursor:pointer;margin-bottom:0}
 #prCadastro[open] summary{margin-bottom:10px}
-#prDia{min-width:0;flex:1}
+#prDia,#cfDia{min-width:0;flex:1}
+#prPainel>.periods button{min-width:0}
+#prPainel>.periods #prAbaConferencia{flex:1.55}
+@media(max-width:400px){#prPainel>.periods button{font-size:13px;padding-inline:1px}}
+#prConferencia summary{cursor:pointer;line-height:1.5}
+#prConferencia .cf-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.cf-grade>div{background:var(--card2);padding:9px 4px;border-radius:8px;text-align:center}
+.cf-grade span{color:var(--muted);display:block;font-size:12px;margin-bottom:3px}
+.cf-grade strong{font-size:16px}
+.cf-falta{color:var(--red-soft)}
+.cf-alerta{color:var(--accent)}
+.cf-ok{color:var(--green)}
+.cf-total,.cf-item{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.cf-item summary small{display:block;margin-top:2px;font-size:13px}
+.cf-item .btn-sm{width:100%;font-size:14px;margin-top:10px}
+#cfPrevia,.cf-diferenca{margin-top:10px;line-height:1.5;font-size:14px}
+#cfPrevia:empty{display:none}
+#cfPrevia:not(:empty){padding:10px;border-left:3px solid var(--accent);background:var(--card2)}
+#cfPrevia.cf-falta{border-left-color:var(--red)}
+#cfHistorico .pr-linha{align-items:start}
+#cfPendente{white-space:pre-line}
+.cf-outros button{display:block;width:100%;text-align:left;margin-top:6px;font-size:14px}
+@media(max-width:360px){.cf-grade span{font-size:11px}}
 #prResumo h3:not(:first-child){border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
 #prHistorico .pr-linha{align-items:start}
 @media(max-width:360px){#tab-producao .card{padding:12px}}
@@ -379,6 +401,7 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
         <div class="periods" role="group" aria-label="Produção">
           <button id="prAbaLancar" aria-pressed="true" class="on">Lançar</button>
           <button id="prAbaResumo" aria-pressed="false">Resumo</button>
+          <button id="prAbaConferencia" aria-pressed="false" class="hidden">Conferência</button>
           <button id="prAbaEquipe" aria-pressed="false" class="hidden">Equipe</button>
         </div>
 
@@ -421,6 +444,50 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
             <h3>Histórico do dia</h3>
             <div id="prHistorico"></div>
           </div>
+        </div>
+
+        <div id="prConferencia" class="hidden">
+          <div class="card">
+            <h3>Conferência por loja</h3>
+            <label for="cfDia">Dia da conferência (horário de Brasília)</label>
+            <div class="pr-linha">
+              <input id="cfDia" type="date" />
+              <button class="btn-sm" id="cfHoje">Hoje</button>
+            </div>
+            <label for="cfLoja">Loja</label>
+            <select id="cfLoja"></select>
+            <label for="cfProduto">Produto</label>
+            <select id="cfProduto"></select>
+            <button class="link" id="cfLimpar">Limpar filtros</button>
+            <p class="muted" id="cfDica"></p>
+          </div>
+          <div id="cfStatus" role="status"></div>
+          <div id="cfRepeticao" class="card hidden">
+            <p id="cfPendente"></p>
+            <button class="btn-primary" id="cfRepetir">Repetir sem duplicar</button>
+          </div>
+          <div id="cfRegistro" class="card hidden">
+            <h3 id="cfTitulo"></h3>
+            <p class="muted" id="cfResumoProduto"></p>
+            <p id="cfAvisoCaixa" class="cf-alerta"></p>
+            <label for="cfAcao">Registro de hoje</label>
+            <select id="cfAcao">
+              <option value="SOBRA">Sobra física</option>
+              <option value="PERDA">Desperdício</option>
+            </select>
+            <p class="muted" id="cfExplicacao"></p>
+            <label for="cfQtd" id="cfRotulo">Quantidade</label>
+            <input id="cfQtd" inputmode="numeric" autocomplete="off" placeholder="0" />
+            <label for="cfMotivo" id="cfMotivoRotulo">Observação</label>
+            <input id="cfMotivo" autocomplete="off" maxlength="160" />
+            <p id="cfPrevia" aria-live="polite"></p>
+            <button id="cfSalvar" class="btn-primary" disabled>Registrar sobra</button>
+          </div>
+          <details id="cfHistCard" class="card hidden">
+            <summary id="cfHistTitulo">Histórico de perdas e sobras</summary>
+            <div id="cfHistorico"></div>
+          </details>
+          <div id="cfLista"></div>
         </div>
 
         <div id="prEquipe" class="hidden">
@@ -815,6 +882,10 @@ const diaBrasilia = () => new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sa
 const horaProducao = new Intl.DateTimeFormat('pt-BR', {timeZone:'America/Sao_Paulo', hour:'2-digit', minute:'2-digit'});
 let producao = null;
 let acaoProducao = 'FORNADA';
+let secaoProducao = 'Lancar';
+const secoesProducao = ['Lancar','Resumo','Conferencia','Equipe'];
+let conferencia = null;
+let tentativaConferencia = null;
 const tentativasProducao = new Map();
 
 function erroProducao(codigo){
@@ -839,17 +910,22 @@ function botaoPr(id, selecionado){
   $(id).setAttribute('aria-pressed',String(selecionado));
 }
 function secaoPr(secao){
-  if(secao==='Equipe' && producao?.perfil!=='DONO') return;
-  for(const nome of ['Lancar','Resumo','Equipe']){
+  if(['Equipe','Conferencia'].includes(secao) && (somenteProducao || producao?.perfil!=='DONO')) return;
+  const anterior = secaoProducao;
+  secaoProducao = secao;
+  for(const nome of secoesProducao){
     botaoPr('prAba'+nome,secao===nome);
     $('pr'+nome).classList.toggle('hidden',secao!==nome);
   }
   if(secao!=='Equipe') $('prSenha').value = '';
+  // Uma perda na unidade de produção muda o saldo disponível para a expedição.
+  if(producao && (secao==='Conferencia' || anterior==='Conferencia')) return executarPr();
 }
 function limparProducao(){
   producao = null;
   acaoProducao = 'FORNADA';
   tentativasProducao.clear();
+  limparConferencia();
   $('prPainel').classList.add('hidden');
   $('prPainel').disabled = $('prAtualizar').disabled = false;
   $('prAtualizar').textContent = 'Atualizar';
@@ -992,6 +1068,7 @@ function renderProducao(d){
   mostrarAcaoPr(acaoProducao,anterior?.unidade!==produtoPr()?.unidade);
   resumoPr(d.registros);
   $('prAbaEquipe').classList.toggle('hidden',d.perfil!=='DONO');
+  $('prAbaConferencia').classList.toggle('hidden',d.perfil!=='DONO');
   if(d.perfil==='DONO') equipePr(d);
   $('prPainel').classList.remove('hidden');
 }
@@ -1032,6 +1109,7 @@ async function executarPr(operacao){
   try{
     if(operacao && !await operacao(sessao)) return;
     if(sessao!==creds) return;
+    if(secaoProducao==='Conferencia') return await atualizarConferencia(sessao);
     const d = await consultarProducao($('prDia').value || diaBrasilia());
     if(sessao!==creds || acessoRevogadoPr(d.error)) return;
     if(!d.error && d.perfil!==(somenteProducao?'MESTRE':'DONO')){
@@ -1109,7 +1187,7 @@ async function gerirPr(acao){
     return true;
   });
 }
-for(const nome of ['Lancar','Resumo','Equipe']) $('prAba'+nome).onclick = ()=>secaoPr(nome);
+for(const nome of secoesProducao) $('prAba'+nome).onclick = ()=>secaoPr(nome);
 $('prAtualizar').onclick = $('prDia').onchange = ()=>executarPr();
 $('prHoje').onclick = ()=>{ $('prDia').value = diaBrasilia(); return executarPr(); };
 $('prProduto').onchange = ()=>mostrarAcaoPr(acaoProducao);
@@ -1121,6 +1199,295 @@ $('prFuncionario').onchange = ()=>{ $('prIndicar').disabled = !$('prFuncionario'
 $('prCriar').onclick = ()=>gerirPr('CRIAR');
 $('prIndicar').onclick = ()=>gerirPr('MESTRE');
 $('prRemover').onclick = ()=>gerirPr('REMOVER');
+
+// ---- Conferência por loja: apenas o dono. As parcelas e a base vêm da mesma consulta. ----
+const avisosCaixa = {
+  EM_DIA:'',
+  PENDENTE:'Há dados pendentes nos caixas. As vendas ou os ajustes ainda podem mudar.',
+  SEM_SINAL:'Caixa sem sinal. Pode haver vendas pendentes.',
+  SEM_MONITORAMENTO:'Caixa sem monitoramento. Pode haver vendas pendentes.'
+};
+function limparConferencia(){
+  conferencia = tentativaConferencia = null;
+  for(const id of ['prAbaConferencia','cfRegistro','cfHistCard','cfRepeticao']) $(id).classList.add('hidden');
+  for(const id of ['cfLista','cfHistorico','cfLoja','cfProduto']) $(id).innerHTML = '';
+  for(const id of ['cfDia','cfLoja','cfProduto','cfQtd','cfMotivo']) $(id).value = '';
+  for(const id of ['cfTitulo','cfDica','cfResumoProduto','cfAvisoCaixa','cfPrevia','cfPendente','cfHistTitulo']) $(id).textContent = '';
+  $('cfAcao').value = 'SOBRA';
+  $('cfHistCard').open = false;
+  avisoPr('cfStatus');
+}
+function conferenciaValida(d,dia){
+  const texto = x=>typeof x==='string' && !!x;
+  const opcional = x=>x===null || Number.isFinite(x);
+  if(d.perfil!=='DONO' || !texto(d.usuarioId) || d.usuarioId!==producao.usuarioId ||
+     !texto(d.redeId) || d.redeId!==producao.redeId || d.dia!==dia || !/^\d{4}-\d\d-\d\d$/.test(d.hoje) ||
+     !Array.isArray(d.lojas) || !Array.isArray(d.linhas) || !Array.isArray(d.registros)) return false;
+  const lojas = new Map();
+  for(const l of d.lojas){
+    if(!texto(l?.id) || lojas.has(l.id) || !texto(l.nome) || typeof l.origem!=='boolean' ||
+       !Object.hasOwn(avisosCaixa,l.sincronizacao)) return false;
+    lojas.set(l.id,new Set());
+  }
+  for(const l of d.linhas){
+    const produtos = lojas.get(l?.lojaId);
+    if(!produtos || !texto(l.produtoId) || produtos.has(l.produtoId) || !texto(l.produto) || !texto(l.unidade) ||
+       typeof l.ativo!=='boolean' || typeof l.desatualizada!=='boolean' || !texto(l.revisao) ||
+       ![l.enviado,l.vendido,l.produzido,l.expedido,l.reposicao,l.desperdicio].every(Number.isFinite) ||
+       ![l.inicial,l.esperado,l.sobra,l.diferenca,l.saldoAtual].every(opcional) ||
+       (l.baseEm!==null && !Number.isFinite(Date.parse(l.baseEm)))) return false;
+    produtos.add(l.produtoId);
+  }
+  return d.registros.every(r=>lojas.get(r?.lojaId)?.has(r.produtoId) && ['SOBRA','PERDA'].includes(r.acao) &&
+    Number.isFinite(r.quantidade) && Number.isFinite(Date.parse(r.criadoEm)));
+}
+async function atualizarConferencia(sessao){
+  if(somenteProducao || producao?.perfil!=='DONO') return;
+  const dia = $('cfDia').value || diaBrasilia();
+  const d = await rpcPr('get_conferencia_lojas',{p_dia:dia});
+  if(sessao!==creds || acessoRevogadoPr(d.error)) return;
+  if(d.error || !conferenciaValida(d,dia)){
+    // Sem uma revisão válida, não se pode lançar contra a leitura anterior.
+    conferencia = null;
+    $('cfRegistro').classList.add('hidden');
+    $('cfHistCard').classList.add('hidden');
+    $('cfLista').innerHTML = $('cfHistorico').innerHTML = '';
+    $('cfDica').textContent = '';
+    avisoPr('prStatus',d.error==='invalid_day' ? 'Escolha uma data até hoje.' : 'Não foi possível atualizar a conferência. Tente novamente.');
+    return;
+  }
+  conferencia = d;
+  $('cfDia').value = d.dia;
+  $('cfDia').max = d.hoje;
+  const loja = $('cfLoja').value, produto = $('cfProduto').value;
+  $('cfLoja').innerHTML = opcoesPr(d.lojas,l=>l.nome+(l.origem?' · Produção':''),'Todas as lojas');
+  $('cfLoja').value = d.lojas.some(l=>l.id===loja) ? loja : '';
+  if(!d.linhas.some(l=>l.produtoId===produto)) $('cfProduto').value = '';
+  renderConferencia();
+}
+function prioridadeCf(l){
+  if(l.diferenca || l.desatualizada) return 3;
+  if(l.enviado || l.vendido || l.desperdicio || l.produzido || l.expedido || l.reposicao) return 2;
+  return l.inicial || l.saldoAtual || l.esperado || l.sobra!==null ? 1 : 0;
+}
+function diferencaCf(l){
+  if(l.sobra===null) return 'Sem contagem física';
+  if(l.desatualizada) return 'Movimento após a contagem. Conte novamente.';
+  if(l.diferenca===null || l.esperado===null) return 'Sem base para comparar';
+  if(l.diferenca===0) return 'Contagem confere';
+  return (l.diferenca<0 ? 'Falta de ' : 'Excesso de ')+quantiaPr(Math.abs(l.diferenca),l.unidade);
+}
+function gradeCf(valores){
+  return '<div class="cf-grade">'+valores.map(([titulo,n])=>`<div><span>${titulo}</span><strong>${n===null?'—':fmtQtd(n)}</strong></div>`).join('')+'</div>';
+}
+function balancoCf(linhas,total=false){
+  const soma = (campo,itens=linhas)=>!itens.length || itens.some(l=>l[campo]===null) ? null :
+    itens.reduce((n,l)=>n+Math.round(l[campo]*1000),0)/1000;
+  const contadas = total ? linhas.filter(l=>l.sobra!==null && !l.desatualizada) : linhas;
+  const parcial = contadas.length>0 && contadas.length<linhas.length;
+  return gradeCf([['Enviado',soma('enviado')],['Vendido',soma('vendido')],['Desperdício',soma('desperdicio')],
+    [parcial?'Sobra parcial':'Sobra física',soma('sobra',contadas)],['Esperado',soma('esperado')],
+    total ? ['Produtos',linhas.length] : ['Diferença',linhas[0].diferenca]])+
+    (parcial ? `<p class="muted">Sobra parcial de ${contadas.length} de ${linhas.length} produtos com contagem atual.</p>` : '');
+}
+function totaisCf(unidade,linhas){
+  const validas = linhas.filter(l=>l.diferenca!==null && !l.desatualizada);
+  const falta = validas.reduce((n,l)=>n+Math.max(0,-Math.round(l.diferenca*1000)),0)/1000;
+  const excesso = validas.reduce((n,l)=>n+Math.max(0,Math.round(l.diferenca*1000)),0)/1000;
+  const semContagem = linhas.filter(l=>l.sobra===null).length;
+  const recontar = linhas.filter(l=>l.desatualizada).length;
+  const semBase = linhas.filter(l=>l.esperado===null).length;
+  const pendencias = [semContagem && `${semContagem} sem contagem`,recontar && `${recontar} para recontar`,semBase && `${semBase} sem base`].filter(Boolean);
+  return `<div class="cf-total"><strong>Totais · ${textoHtml(unidade)}</strong>
+    ${balancoCf(linhas,true)}
+    <div class="cf-diferenca"><strong class="${falta?'cf-falta':''}">Falta · ${validas.length?fmtQtd(falta):'—'}</strong> &nbsp;
+      <strong class="${excesso?'cf-alerta':''}">Excesso · ${validas.length?fmtQtd(excesso):'—'}</strong></div>
+    <p class="muted">Diferenças calculadas em ${validas.length} de ${linhas.length} produto(s).</p>
+    ${pendencias.length ? `<p class="cf-alerta">${pendencias.join(' · ')}</p>` : ''}
+  </div>`;
+}
+function produtoCf(l,i,aberto,hoje){
+  const cor = l.diferenca===null || l.diferenca>0 ? 'cf-alerta' : l.diferenca<0 ? 'cf-falta' : 'cf-ok';
+  return `<details class="cf-item" ${aberto?'open':''}>
+    <summary><strong>${textoHtml(l.produto)}</strong> · ${textoHtml(l.unidade)}${l.ativo?'':' · Inativo'}
+      <small class="${cor}">${textoHtml(diferencaCf(l))}</small>
+    </summary>
+    ${balancoCf([l])}
+    ${gradeCf([[l.baseEm?'Base às '+horaProducao.format(Date.parse(l.baseEm)):'Abertura',l.inicial],
+      ['Produzido',l.produzido],['Expedido',l.expedido],['Outros ajustes',l.reposicao],...hoje?[['Saldo atual',l.saldoAtual]]:[]])}
+    <p class="muted">${l.esperado===null ? 'Sem base de estoque. O esperado e a diferença estão indisponíveis.' :
+      'Esperado = base + enviado + produzido + outros ajustes − vendido − expedido − desperdício.'}</p>
+    ${l.baseEm?'<p class="muted">Os totais cobrem o dia inteiro. O esperado só considera os movimentos após o horário da base.</p>':''}
+    ${hoje && l.ativo && !aberto ? `<button class="btn-sm" data-conferir="${i}">Registrar sobra ou desperdício</button>`:''}
+  </details>`;
+}
+function renderConferencia(){
+  const d = conferencia;
+  if(!d) return;
+  const loja = $('cfLoja').value, produto = $('cfProduto').value;
+  const hoje = d.dia===d.hoje;
+  const inclui = l=>(!loja || l.lojaId===loja) && (!produto || l.produtoId===produto);
+  const lojas = new Map(d.lojas.map(l=>[l.id,{...l,linhas:[]}]));
+  const produtos = new Map();
+  d.linhas.forEach((l,i)=>{
+    const prioridade = !loja || l.lojaId===loja ? prioridadeCf(l) : 0;
+    const p = produtos.get(l.produtoId);
+    if(!p || prioridade>p.prioridade) produtos.set(l.produtoId,{id:l.produtoId,nome:l.produto,unidade:l.unidade,prioridade});
+    if(!inclui(l)) return;
+    lojas.get(l.lojaId).linhas.push({...l,i,prioridade});
+  });
+  const porPrioridade = (a,b)=>b.prioridade-a.prioridade;
+  $('cfProduto').innerHTML = opcoesPr([...produtos.values()].sort(porPrioridade),p=>p.nome+' · '+p.unidade,'Todos os produtos');
+  $('cfProduto').value = produto;
+  const unica = !!(loja && produto);
+  $('cfLista').innerHTML = [...lojas.values()].filter(s=>s.linhas.length).map(s=>{
+    const principais = s.linhas.filter(l=>produto || l.prioridade).sort(porPrioridade);
+    const outros = produto ? [] : s.linhas.filter(l=>!l.prioridade);
+    const unidades = [...new Set(principais.map(l=>l.unidade))];
+    const aviso = avisosCaixa[s.sincronizacao];
+    return `<div class="card">
+      <h3>${textoHtml(s.nome)}${s.origem?' · Produção':''}</h3>
+      ${hoje ? `<p class="${aviso?'cf-alerta':'cf-ok'}">${aviso || 'Sincronização em dia'}</p>` : ''}
+      ${unica ? '' : unidades.map(u=>totaisCf(u,principais.filter(l=>l.unidade===u))).join('')}
+      ${principais.map(l=>produtoCf(l,l.i,unica,hoje)).join('')}
+      ${outros.length ? `<details class="cf-item cf-outros">
+        <summary class="muted">Sem saldo e sem movimento (${outros.length})</summary>
+        ${outros.map(l=>`<button class="btn-sm" data-conferir="${l.i}">${textoHtml(l.produto)} · ${textoHtml(l.unidade)}</button>`).join('')}
+      </details>` : ''}
+    </div>`;
+  }).join('') || '<p class="muted">Nenhum produto encontrado para estes filtros.</p>';
+  const registros = d.registros.filter(inclui).sort((a,b)=>Date.parse(b.criadoEm)-Date.parse(a.criadoEm));
+  $('cfHistCard').classList.remove('hidden');
+  $('cfHistTitulo').textContent = `Perdas e sobras do dia (${registros.length})`;
+  $('cfHistorico').innerHTML = registros.length ? '<p class="muted">As perdas se somam. Só a última contagem de cada produto e loja vale para a conferência.</p>'+registros.map(r=>{
+    const p = produtos.get(r.produtoId);
+    return `<div class="pr-linha"><div>${textoHtml(p.nome)} · ${textoHtml(lojas.get(r.lojaId).nome)}
+      <div>${r.acao==='PERDA'?'Desperdício':'Sobra física'} · ${textoHtml(quantiaPr(r.quantidade,r.unidade || p.unidade))}</div>
+      <div class="muted">${horaProducao.format(Date.parse(r.criadoEm))} · ${textoHtml(r.autor)}</div>
+      ${r.motivo?`<div class="muted">${textoHtml(r.motivo)}</div>`:''}</div></div>`;
+  }).join('') : '<p class="muted">Nenhum registro para estes filtros.</p>';
+  const l = unica ? lojas.get(loja)?.linhas[0] : null;
+  $('cfDica').textContent = !hoje ? 'Histórico para consulta. Só é possível registrar no dia de hoje.' :
+    !l ? 'Escolha uma loja e um produto para registrar uma sobra ou um desperdício.' :
+    !l.ativo ? 'Produto inativo. Disponível apenas para consulta.' : '';
+  $('cfRegistro').classList.toggle('hidden',!hoje || !l?.ativo || !!tentativaConferencia);
+  if(hoje && l?.ativo){
+    $('cfTitulo').textContent = l.produto+' · '+lojas.get(loja).nome;
+    $('cfResumoProduto').textContent = `Enviado ${quantiaPr(l.enviado,l.unidade)} · Vendido ${quantiaPr(l.vendido,l.unidade)} · Desperdício ${quantiaPr(l.desperdicio,l.unidade)}`;
+    $('cfAvisoCaixa').textContent = avisosCaixa[lojas.get(loja).sincronizacao];
+    $('cfRotulo').textContent = 'Quantidade ('+l.unidade+')';
+    $('cfQtd').inputMode = l.unidade==='KG' ? 'decimal' : 'numeric';
+    previaCf();
+  }
+}
+
+function limparCamposCf(){
+  $('cfQtd').value = $('cfMotivo').value = $('cfPrevia').textContent = '';
+  $('cfSalvar').disabled = true;
+  avisoPr('cfStatus');
+}
+function previaCf(){
+  const d = conferencia;
+  const loja = $('cfLoja').value, produto = $('cfProduto').value;
+  const l = d?.linhas.find(x=>x.lojaId===loja && x.produtoId===produto);
+  const acao = $('cfAcao').value;
+  $('cfSalvar').disabled = true;
+  if(!l?.ativo || d.dia!==d.hoje || d.dia!==$('cfDia').value || !['PERDA','SOBRA'].includes(acao)) return;
+  const perda = acao==='PERDA';
+  const qtd = n=>quantiaPr(n,l.unidade);
+  $('cfExplicacao').textContent = perda ?
+    'Informe apenas o novo desperdício. Cada registro soma às perdas do dia e baixa o estoque.' :
+    'Conte o que ficou aproveitável, inclusive se for zero. Vale a última contagem do dia. O saldo do estoque permanece igual.';
+  $('cfMotivoRotulo').textContent = perda ? 'Motivo obrigatório (3 a 160 caracteres)' : 'Observação opcional (até 160 caracteres)';
+  $('cfSalvar').textContent = perda ? 'Registrar desperdício' : 'Registrar sobra física';
+  const motivo = $('cfMotivo').value.trim();
+  const raw = $('cfQtd').value.trim().replace(',','.');
+  const n = Number(raw);
+  const kg = l.unidade==='KG';
+  let erro = '', previa = '';
+  if(!raw) previa = perda ? 'Informe a quantidade descartada.' : 'Informe a quantidade contada.';
+  else if(!(kg ? /^\d+(\.\d{1,3})?$/ : /^\d+$/).test(raw) || n>1000000 || (perda && n===0))
+    erro = `Informe ${perda?'mais de zero':'zero ou mais'}, até 1.000.000${kg?' com até 3 casas decimais':' em números inteiros'}.`;
+  else if(perda && (l.saldoAtual===null || n>l.saldoAtual))
+    erro = 'Saldo insuficiente para a baixa. Confira o estoque atual.';
+  else if([...motivo].length>160 || (perda && [...motivo.replace(/\s/g,'')].length<3))
+    erro = perda ? 'Escreva o motivo do desperdício em 3 a 160 caracteres.' : 'Use no máximo 160 caracteres.';
+  else if(perda)
+    previa = `Baixa de ${qtd(n)}. Saldo após a baixa · ${qtd(l.saldoAtual-n)}. Desperdício do dia · ${qtd(l.desperdicio+n)}.`;
+  else{
+    const dif = l.esperado===null ? null : (Math.round(n*1000)-Math.round(l.esperado*1000))/1000;
+    previa = `Sobra física de ${qtd(n)}. `+(l.sobra===null?'':`Substitui a contagem de ${qtd(l.sobra)}. `)+
+      (dif===null ? 'Sem base para comparar.' : `Esperado · ${qtd(l.esperado)}. ${diferencaCf({sobra:n,esperado:l.esperado,diferenca:dif,unidade:l.unidade})}.`);
+  }
+  $('cfPrevia').classList.toggle('cf-falta',!!erro);
+  $('cfPrevia').textContent = erro || previa;
+  $('cfSalvar').disabled = !!erro || !raw;
+  if(!erro && raw) return {p_dia:d.dia,p_loja_id:loja,p_produto_id:produto,p_acao:acao,p_quantidade:n,p_motivo:motivo,p_revisao:l.revisao};
+}
+function salvarConferencia(repetir){
+  if(somenteProducao || producao?.perfil!=='DONO' || secaoProducao!=='Conferencia' || $('prPainel').disabled) return;
+  if(!repetir){
+    if(tentativaConferencia) return;
+    const dados = previaCf();
+    if(!dados) return;
+    const resumo = $('cfTitulo').textContent+' · '+dados.p_dia.split('-').reverse().join('/')+'\n'+$('cfPrevia').textContent+
+      (dados.p_motivo ? '\n'+dados.p_motivo : '');
+    if(!confirm(resumo+'\n\nConfirmar o registro?')) return;
+    tentativaConferencia = {resumo,dados:{...dados,p_operacao:crypto.randomUUID()}};
+  }
+  if(!tentativaConferencia) return;
+  // Se a conexão cair, repetir exatamente o pedido original, inclusive o UUID e a revisão.
+  return executarPr(async sessao=>{
+    const {resumo,dados} = tentativaConferencia;
+    const res = await rpcPr('registrar_conferencia',dados);
+    if(sessao!==creds || acessoRevogadoPr(res.error)) return false;
+    const mensagens = {
+      invalid_day:'Só é possível registrar para o dia de hoje.',
+      stale_balance:'Os movimentos mudaram. Confira os dados atualizados e faça uma nova contagem.',
+      invalid_reason:'Confira o motivo do desperdício ou a observação.',
+      insufficient_stock:'Saldo insuficiente para esta baixa. Confira o estoque.'
+    };
+    const erro = Object.hasOwn(mensagens,res.error) ? mensagens[res.error] : erroProducao(res.error);
+    if(!erro && (res.error || res.success!==true || res.operacao!==dados.p_operacao || typeof res.repetida!=='boolean')){
+      avisoPr('cfStatus','O servidor não confirmou o lançamento. Use a mesma operação para verificar sem duplicar.');
+      $('cfPendente').textContent = resumo;
+      $('cfRepeticao').classList.remove('hidden');
+      $('cfRegistro').classList.add('hidden');
+      return false;
+    }
+    tentativaConferencia = null;
+    $('cfPendente').textContent = '';
+    $('cfRepeticao').classList.add('hidden');
+    limparCamposCf();
+    const sucesso = res.repetida ? 'Este lançamento já estava registrado.' :
+      dados.p_acao==='PERDA' ? 'Desperdício registrado e baixado do estoque.' : 'Sobra física registrada sem alterar o estoque.';
+    avisoPr('cfStatus',erro || sucesso,!erro);
+    return true;
+  });
+}
+$('cfDia').onchange = ()=>{ limparCamposCf(); return executarPr(); };
+$('cfHoje').onclick = ()=>{ $('cfDia').value = diaBrasilia(); return $('cfDia').onchange(); };
+$('cfLoja').onchange = $('cfProduto').onchange = ()=>{
+  limparCamposCf();
+  $('cfAcao').value = 'SOBRA';
+  renderConferencia();
+};
+$('cfLimpar').onclick = ()=>{
+  $('cfLoja').value = $('cfProduto').value = '';
+  $('cfLoja').onchange();
+};
+$('cfLista').onclick = e=>{
+  const l = conferencia?.linhas[e.target.dataset.conferir];
+  if(!l) return;
+  $('cfLoja').value = l.lojaId;
+  $('cfProduto').value = l.produtoId;
+  $('cfLoja').onchange();
+  $($('cfRegistro').classList.contains('hidden') ? 'cfProduto' : 'cfAcao').focus();
+};
+$('cfAcao').onchange = ()=>{ limparCamposCf(); previaCf(); };
+$('cfQtd').oninput = $('cfMotivo').oninput = ()=>{ avisoPr('cfStatus'); previaCf(); };
+$('cfSalvar').onclick = ()=>salvarConferencia(false);
+$('cfRepetir').onclick = ()=>salvarConferencia(true);
 
 // ---- Estoque ----
 function preencherSeletorLojas(id='estqLoja'){

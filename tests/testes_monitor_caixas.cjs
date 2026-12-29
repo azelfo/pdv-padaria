@@ -38,6 +38,13 @@ async function main() {
     await db.exec(producao);
     await db.exec(casos);
     console.log('OK: produção, mestre, distribuição entre lojas, repetição e conflito de saldo.');
+    const [lojas, conferencia] = sql('testes_conferencia.sql').split('-- APLICAR CONFERENCIA');
+    const migracaoConferencia = sql('../docs/conferencia.sql');
+    await db.exec(lojas);
+    await db.exec(migracaoConferencia);
+    await db.exec(migracaoConferencia);
+    await db.exec(conferencia);
+    console.log('OK: conferência por loja e data, perdas, contagem física, permissões, estoque e sincronização.');
   } finally { await db.close(); }
 }
 main().catch(e => {
