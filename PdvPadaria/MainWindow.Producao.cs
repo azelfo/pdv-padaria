@@ -43,7 +43,7 @@ namespace PdvPadaria
             Title = "Produção - Padaria Venâncio";
             MenuDoCaixa.Visibility = EstadoDoCaixa.Visibility = SyncButton.Visibility = Visibility.Collapsed;
             // Também impede abrir as demais abas pelo teclado.
-            RedeSubTabs.Items.Remove(ProducaoTab);
+            ProducaoSecoes.Items.Remove(ProducaoTab);
             MainTabControl.Items.Clear();
             MainTabControl.Items.Add(ProducaoTab);
             MainTabControl.SelectedItem = ProducaoTab;

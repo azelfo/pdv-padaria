@@ -139,7 +139,7 @@ namespace PdvPadaria
                 DespesaDia.DisplayDateStart = new DateTime(2000, 1, 1);
                 if (DespesaDia.SelectedDate == null) DespesaDia.SelectedDate = hoje;
                 var lojas = dados["lojas"]!;
-                OpcoesFinanceiras(FinanceiroFiltroLoja, lojas, "Rede consolidada");
+                OpcoesFinanceiras(FinanceiroFiltroLoja, lojas, "Toda a rede");
                 if (_abrirLojaFinanceira != null)
                 {
                     SelecionarFinanceiro(FinanceiroFiltroLoja, _abrirLojaFinanceira);
@@ -148,9 +148,9 @@ namespace PdvPadaria
                 if (FinanceiroFiltroLoja.SelectedIndex < 0)
                 {
                     FinanceiroFiltroLoja.SelectedIndex = 0;
-                    confirmacao += "Loja indisponível. Exibindo o consolidado. ";
+                    confirmacao += "Loja indisponível. Exibindo o total da rede. ";
                 }
-                OpcoesFinanceiras(DespesaLoja, lojas.Where(l => (bool?)l["ativa"] == true), "Rede · sem rateio");
+                OpcoesFinanceiras(DespesaLoja, lojas.Where(l => (bool?)l["ativa"] == true), "Gasto geral da rede");
                 if (DespesaDescricao.Text == "" && DespesaValor.Text == "")
                     SelecionarFinanceiro(DespesaLoja, LojaFinanceira);
                 OpcoesFinanceiras(DespesaCategoria, dados["categorias"]!, "Escolha a categoria");
@@ -248,14 +248,14 @@ namespace PdvPadaria
             string loja = LojaFinanceira;
             var lojas = (JArray)_financeiro!["porLoja"]!;
             var dre = loja == "" ? _financeiro["rede"]! : lojas.First(d => (string?)d["lojaId"] == loja);
-            FinanceiroDreTitulo.Text = loja == "" ? "Rede consolidada" : (string)dre["loja"]!;
+            FinanceiroDreTitulo.Text = loja == "" ? "Toda a rede" : (string)dre["loja"]!;
             FinanceiroDre.ItemsSource = ParcelasDre.Select(p => new
             {
                 Nome = p.Nome, Valor = ReaisDre(dre, p.Campo),
                 Cor = ValorDre(dre, p.Campo) == null ? AppColors.Accent :
                     p.Campo is "lucroBruto" or "resultadoOperacional" or "lucroLiquido" ? CorDre(ValorDre(dre, p.Campo)) : AppColors.TextPrimary
             }).ToList();
-            FinanceiroDreNota.Text = "DRE gerencial estimada. As despesas entram pela data de competência. O custo da produção corresponde aos itens vendidos.";
+            FinanceiroDreNota.Text = "A conta começa nas vendas e desconta custos, perdas, impostos e despesas. O resultado depende do que foi lançado e enviado pelos caixas.";
             FinanceiroLucro.Text = ReaisDre(dre, "lucroLiquido");
             FinanceiroLucro.Foreground = CorDre(ValorDre(dre, "lucroLiquido"));
             FinanceiroMargem.Text = "Margem líquida · " + MargemDre(dre);
@@ -265,8 +265,8 @@ namespace PdvPadaria
             }).ToList();
             categorias.Add(new { Nome = "Total de despesas", Valor = ReaisDre(dre, "despesasTotal"), Cor = AppColors.Accent });
             FinanceiroPorCategoria.ItemsSource = categorias;
-            FinanceiroCentrais.Text = loja == "" ? $"Inclui {ReaisDre(dre, "despesasRede")} da rede, sem rateio nas lojas."
-                : "Despesas centrais entram apenas no consolidado da rede.";
+            FinanceiroCentrais.Text = loja == "" ? $"Inclui {ReaisDre(dre, "despesasRede")} de gastos gerais, sem dividir entre as lojas."
+                : "Os gastos gerais entram só no total da rede.";
             FinanceiroPorLojaBloco.Visibility = loja == "" ? Visibility.Visible : Visibility.Collapsed;
             FinanceiroPorLoja.ItemsSource = lojas.Select(d => new
             {
@@ -276,9 +276,11 @@ namespace PdvPadaria
                 Cor = CorDre(ValorDre(d, "lucroLiquido"))
             }).ToList();
             var pendentes = _financeiro["pendencias"]!.Where(p => loja == "" || (string?)p["lojaId"] == loja).ToList();
-            FinanceiroAlerta.Text = pendentes.Count > 0 ? "Há custos pendentes. Veja os produtos abaixo." : "";
+            FinanceiroAlerta.Text = pendentes.Count > 0 ? "Faltam custos para calcular o lucro." : "";
+            RedeExibirCustos.Visibility = pendentes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             FinanceiroPendenciasBloco.Visibility = pendentes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            FinanceiroOrientacao.Text = "Para novas vendas, cadastre o preço de custo da revenda em Estoque e a ficha da produção em Custos. Os registros anteriores permanecem pendentes.";
+            RedeResolverFicha.Visibility = pendentes.Any(p => (string?)p["tipo"] == "FICHA") ? Visibility.Visible : Visibility.Collapsed;
+            FinanceiroOrientacao.Text = "Para as próximas vendas, preencha a ficha em Produção → Custos. Para revendas, edite o preço de custo em Estoque Local no menu lateral. Vendas antigas continuam pendentes.";
             FinanceiroPendencias.ItemsSource = pendentes.Select(p => new
             {
                 Nome = $"{p["produto"]}   ·   {p["loja"]}   ·   {Medida((decimal)p["quantidade"]!, (string)p["unidade"]!)}",
@@ -339,7 +341,7 @@ namespace PdvPadaria
             if (loja == null || (loja != "" && !painel["lojas"]!.Any(l => (string?)l["id"] == loja && (bool?)l["ativa"] == true)))
                 throw new FormatException("Escolha uma loja ativa ou uma despesa da rede.");
             if (dia == null || dia < new DateTime(2000, 1, 1) || dia > DiaFinanceiro(painel["hoje"]))
-                throw new FormatException("Informe a competência entre 01/01/2000 e hoje.");
+                throw new FormatException("Informe o dia da despesa entre 01/01/2000 e hoje.");
             if (string.IsNullOrEmpty(categoria) || !painel["categorias"]!.Any(c => (string?)c["id"] == categoria))
                 throw new FormatException("Escolha a categoria da despesa.");
             if (!MoneyInput.TentarLerCentavos(valor, out int centavos) || centavos is < 1 or > 100000000)
@@ -359,7 +361,7 @@ namespace PdvPadaria
             {
                 var dados = DadosDespesa(_financeiro, IdFinanceiro(DespesaLoja), DespesaDia.SelectedDate,
                     IdFinanceiro(DespesaCategoria), DespesaDescricao.Text, DespesaValor.Text);
-                string destino = dados["lojaId"]!.Type == JTokenType.Null ? "Rede, sem rateio" :
+                string destino = dados["lojaId"]!.Type == JTokenType.Null ? "Gasto geral da rede" :
                     (string)_financeiro["lojas"]!.First(l => (string?)l["id"] == (string?)dados["lojaId"])["nome"]!;
                 ConfirmarDespesa("LANCAR", dados,
                     $"Lançar {FormatBRL((long)dados["valor"]!)} em {destino}?\n\n{DespesaDia.SelectedDate:dd/MM/yyyy} · {NomeCategoria(dados)}\n{dados["descricao"]}");

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <LangVersion>latest</LangVersion>
+    <UseWPF>true</UseWPF>
+    <!-- Não copiar o .env do PDV para a pasta de testes. -->
+    <_GetChildProjectCopyToOutputDirectoryItems>false</_GetChildProjectCopyToOutputDirectoryItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\PdvPadaria\PdvPadaria.csproj" />
+    <Resource Include="..\..\PdvPadaria\Resources\app.ico" Link="Resources\app.ico" />
+    <Resource Include="..\..\PdvPadaria\Resources\logo.png" Link="Resources\logo.png" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

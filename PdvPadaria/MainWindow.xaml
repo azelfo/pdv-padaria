@@ -1582,7 +1582,7 @@
 
             <!-- ABA 5: PAINEL DA REDE (consolidado das lojas — DONO) -->
             <TabItem Header="Rede">
-              <TabControl x:Name="RedeSubTabs" Background="Transparent" BorderThickness="0" SelectionChanged="RedeSubTabs_SelectionChanged">
+              <TabControl x:Name="RedeSubTabs" Background="Transparent" BorderThickness="0">
                 <TabControl.Resources>
                     <Style x:Key="CampoCusto" TargetType="TextBox" BasedOn="{StaticResource RoundedInputBox}">
                         <Setter Property="Padding" Value="8,5"/>
@@ -1635,293 +1635,200 @@
                             </Setter.Value>
                         </Setter>
                     </Style>
-                    <DataTemplate x:Key="LojaDetalheTemplate">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel Margin="4">
-                                <Grid Margin="0,0,0,16">
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Nome}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
-                                        <TextBlock Text="{Binding PeriodoText}" FontSize="13" Foreground="{StaticResource TextSubtle}" Margin="0,2,0,0"/>
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource DangerSoft}" FontSize="13" Margin="0,0,0,12" Visibility="{Binding StatusVisible}" TextWrapping="Wrap"/>
-
-                                <UniformGrid Columns="2" Rows="2" Margin="0,0,0,16">
-                                    <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,3,3" Effect="{StaticResource ElevCard}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding FatString}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                            <TextBlock Text="FATURAMENTO" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="3,0,0,3" Effect="{StaticResource ElevCard}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding VendasString}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                            <TextBlock Text="VENDAS" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,3,3,0" Effect="{StaticResource ElevCard}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding CanceladosString}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource DangerSoft}"/>
-                                            <TextBlock Text="CANCELAMENTOS" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="3,3,0,0" Effect="{StaticResource ElevCard}">
-                                        <StackPanel>
-                                            <TextBlock Text="{Binding EstoqueString}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                            <TextBlock Text="ESTOQUE (PRODUTOS / EM FALTA)" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Border>
-                                </UniformGrid>
-
-                                <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,0,14" Effect="{StaticResource ElevCard}" Visibility="{Binding TemAlerta}">
-                                    <StackPanel>
-                                        <TextBlock Text="⚠ ALERTA DE ESTOQUE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource DangerSoft}" Margin="0,0,0,8"/>
-                                        <ItemsControl ItemsSource="{Binding EstoqueBaixo}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,6,0,6">
-                                                        <TextBlock Text="{Binding Nome}" FontSize="14" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
-                                                        <TextBlock Text="{Binding QtdMinString}" FontSize="13" Foreground="{StaticResource DangerSoft}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-
-                                <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,0,14" Effect="{StaticResource ElevCard}">
-                                    <StackPanel>
-                                        <TextBlock Text="HISTÓRICO DE CANCELAMENTOS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSubtle}" Margin="0,0,0,8"/>
-                                        <TextBlock Text="Nenhum cancelamento no período." FontSize="13" Foreground="{StaticResource TextSubtle}" Visibility="{Binding SemCancelamentos}"/>
-                                        <ItemsControl ItemsSource="{Binding Cancelamentos}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,7,0,7">
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding DataString}" FontSize="14" Foreground="{StaticResource TextPrimary}"/>
-                                                            <TextBlock Text="{Binding Detalhe}" FontSize="12" Foreground="{StaticResource TextSubtle}" Margin="0,2,0,0"/>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding ValorString}" FontSize="15" FontWeight="Bold" Foreground="{StaticResource DangerSoft}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-
-                            </StackPanel>
-                        </ScrollViewer>
+                    <Style x:Key="RedeValor" TargetType="TextBlock" BasedOn="{StaticResource Type.Display}">
+                        <Setter Property="Text" Value="—"/>
+                        <Setter Property="TextWrapping" Value="Wrap"/>
+                        <Setter Property="Margin" Value="0,4"/>
+                    </Style>
+                    <Style x:Key="RedeAcao" TargetType="Button" BasedOn="{StaticResource ShortcutButton}">
+                        <Setter Property="Margin" Value="6,0,0,0"/>
+                        <Setter Property="Padding" Value="12,7"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="VerticalAlignment" Value="Center"/>
+                    </Style>
+                    <Style x:Key="RedeSeletor" TargetType="ComboBox" BasedOn="{StaticResource OpcaoCusto}">
+                        <Setter Property="Width" Value="225"/>
+                        <Setter Property="SelectedValuePath" Value="StoreId"/>
+                    </Style>
+                    <DataTemplate x:Key="MovimentoLoja">
+                        <DockPanel Margin="0,7,0,0">
+                            <TextBlock Text="{Binding ValorString}" DockPanel.Dock="Right" Style="{StaticResource Type.H2}" Foreground="{Binding Cor}" Margin="10,0,0,0"/>
+                            <TextBlock Text="{Binding DataString}" DockPanel.Dock="Left" Style="{StaticResource Type.Body}" Margin="0,0,12,0"/>
+                            <TextBlock Text="{Binding Detalhe}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                        </DockPanel>
                     </DataTemplate>
                 </TabControl.Resources>
-                <TabItem Header="📊 Geral">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="4">
-                        <Grid Margin="0,0,0,18">
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="Painel da Rede" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimary}"/>
-                                <TextBlock Text="Visão consolidada de todas as lojas" FontSize="13" Foreground="{StaticResource TextSubtle}" Margin="0,2,0,0"/>
+                <TabItem x:Name="VisaoGeralTab" Header="Visão geral" Visibility="Collapsed">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="VisaoGeral_Loaded">
+                    <StackPanel Margin="4,2,12,0">
+                        <DockPanel Margin="0,0,0,14">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="RedeHojeBtn" Content="Hoje" Tag="0" Click="RedePeriodo_Click" Style="{StaticResource RedeAcao}"
+                                        Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}"/>
+                                <Button x:Name="Rede7Btn" Content="7 dias" Tag="7" Click="RedePeriodo_Click" Style="{StaticResource RedeAcao}"/>
+                                <Button x:Name="Rede30Btn" Content="30 dias" Tag="30" Click="RedePeriodo_Click" Style="{StaticResource RedeAcao}"/>
+                                <Button Content="Atualizar" Click="RedeRefresh_Click" Style="{StaticResource RedeAcao}"/>
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                <Button x:Name="RedeHojeBtn" Content="Hoje" Tag="0" Click="RedePeriodo_Click" Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}" BorderThickness="0" Padding="16,8" Margin="0,0,6,0" Cursor="Hand" FontWeight="SemiBold" FontSize="13">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6"/></Style></Button.Resources>
-                                </Button>
-                                <Button x:Name="Rede7Btn" Content="7 dias" Tag="7" Click="RedePeriodo_Click" Background="{StaticResource Surface}" Foreground="{StaticResource TextSubtle}" BorderThickness="0" Padding="16,8" Margin="0,0,6,0" Cursor="Hand" FontWeight="SemiBold" FontSize="13">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6"/></Style></Button.Resources>
-                                </Button>
-                                <Button x:Name="Rede30Btn" Content="30 dias" Tag="30" Click="RedePeriodo_Click" Background="{StaticResource Surface}" Foreground="{StaticResource TextSubtle}" BorderThickness="0" Padding="16,8" Margin="0,0,14,0" Cursor="Hand" FontWeight="SemiBold" FontSize="13">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6"/></Style></Button.Resources>
-                                </Button>
-                                <Button Content="↻ Atualizar" Click="RedeRefresh_Click" Background="{StaticResource Surface}" Foreground="{StaticResource TextPrimary}" BorderThickness="0" Padding="16,8" Cursor="Hand" FontWeight="SemiBold" FontSize="13">
-                                    <Button.Resources><Style TargetType="Border"><Setter Property="CornerRadius" Value="6"/></Style></Button.Resources>
-                                </Button>
+                            <StackPanel>
+                                <TextBlock Text="Como vai a padaria?" Style="{StaticResource Type.Display}"/>
+                                <TextBlock x:Name="RedePeriodo" Style="{StaticResource Type.Caption}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                        </Grid>
+                        </DockPanel>
+                        <TextBlock x:Name="RedeStatus" Style="{StaticResource Type.Body}" Foreground="{StaticResource DangerSoft}"
+                                   Visibility="Collapsed" Margin="0,0,0,10" TextWrapping="Wrap"/>
 
-                        <TextBlock x:Name="RedeStatus" Text="" Foreground="{StaticResource DangerSoft}" FontSize="13" Margin="0,0,0,12" Visibility="Collapsed" TextWrapping="Wrap"/>
-
-                        <UniformGrid Columns="3" Margin="0,0,0,16">
-                            <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,6,0" Effect="{StaticResource ElevCard}">
+                        <UniformGrid Columns="3" Margin="0,0,0,12">
+                            <Border Style="{StaticResource BlocoCusto}" Margin="0,0,6,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="RedeFat" Text="—" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                    <TextBlock Text="FATURAMENTO" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="Quanto vendeu?" Style="{StaticResource Type.H2}"/>
+                                    <TextBlock x:Name="RedeFat" Style="{StaticResource RedeValor}" Foreground="{StaticResource Accent}"/>
+                                    <TextBlock Style="{StaticResource Type.Caption}" TextWrapping="Wrap">
+                                        <Run x:Name="RedeVendas" Text="—"/> · <Run x:Name="RedeLojas" Text="—"/>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
-                            <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="3,0,3,0" Effect="{StaticResource ElevCard}">
+                            <Border Style="{StaticResource BlocoCusto}" Margin="3,0,3,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="RedeVendas" Text="—" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                    <TextBlock Text="VENDAS" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
+                                    <TextBlock Text="Despesas registradas" Style="{StaticResource Type.H2}"/>
+                                    <TextBlock x:Name="RedeDespesas" Style="{StaticResource RedeValor}"/>
+                                    <TextBlock Style="{StaticResource Type.Caption}" Text="Inclui impostos e taxas" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
-                            <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="6,0,0,0" Effect="{StaticResource ElevCard}">
+                            <Border Style="{StaticResource BlocoCusto}" Margin="6,0,0,0">
                                 <StackPanel>
-                                    <TextBlock x:Name="RedeLojas" Text="—" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
-                                    <TextBlock Text="LOJAS" FontSize="10" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
+                                    <TextBlock x:Name="RedeLucroTitulo" Text="Lucro estimado" Style="{StaticResource Type.H2}"/>
+                                    <TextBlock x:Name="RedeLucro" Style="{StaticResource RedeValor}"/>
+                                    <TextBlock x:Name="RedeLucroDica" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
-
-                        <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,0,14" Effect="{StaticResource ElevCard}">
+                        <DockPanel Margin="0,0,0,14">
+                            <Button DockPanel.Dock="Right" x:Name="RedeVerResultado" Style="{StaticResource RedeAcao}" Content="Ver cálculo" Click="RedeFinanceiro_Click"/>
+                            <Button x:Name="RedeLancarDespesa" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}" Content="Lançar despesa" Click="RedeFinanceiro_Click"/>
+                            <TextBlock x:Name="RedeDicaFinanceira" Style="{StaticResource Type.Body}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <Border Style="{StaticResource BlocoCusto}">
                             <StackPanel>
-                                <TextBlock Text="POR LOJA" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSubtle}" Margin="0,0,0,8"/>
+                                <TextBlock Text="O que conferir agora" Style="{StaticResource Type.H1}" Margin="0,0,0,4"/>
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button Content="Ver caixas" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}" Click="RedeCaixas_Click"/>
+                                    <TextBlock x:Name="RedeSinal" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                </DockPanel>
+                                <DockPanel Margin="0,6,0,0">
+                                    <Button Content="Conferir sobras" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}" Click="RedeConferencia_Click"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="RedeMovimento" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="RedeContagem" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource BlocoCusto}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Type.H1}" Text="Vendas por loja"/>
+                                <TextBlock Style="{StaticResource Type.Caption}" Text="As vendas seguem o período acima. O estoque mostra o último saldo informado." TextWrapping="Wrap" Margin="0,2,0,4"/>
                                 <ItemsControl x:Name="RedeLojasList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,8,0,8">
+                                            <DockPanel Margin="0,10,0,0">
+                                                <Grid DockPanel.Dock="Right" Width="76">
+                                                    <Button Content="Repor" Tag="{Binding StoreId}" Click="RedeRepor_Click" Visibility="{Binding TemAlerta}"
+                                                            Style="{StaticResource RedeAcao}" ToolTip="Ver o que precisa de reposição"/>
+                                                </Grid>
+                                                <Button Content="Estoque" Tag="{Binding StoreId}" Click="RedeEstoque_Click" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}"/>
+                                                <Button Content="Vendas" Tag="{Binding StoreId}" Click="RedeVendas_Click" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}"/>
+                                                <TextBlock Text="{Binding FatString}" Style="{StaticResource Type.H2}" DockPanel.Dock="Right" Margin="14,0,8,0" VerticalAlignment="Center"/>
                                                 <StackPanel VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <TextBlock Text="{Binding Nome}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" VerticalAlignment="Center"/>
-                                                        <Border Background="{StaticResource DangerBadge}" CornerRadius="6" Padding="6,2" Margin="8,0,0,0" Visibility="{Binding TemAlerta}" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding AlertaText}" FontSize="11" Foreground="{StaticResource DangerSoft}"/>
-                                                        </Border>
-                                                    </StackPanel>
-                                                    <TextBlock Text="{Binding Resumo}" FontSize="12" Foreground="{StaticResource TextSubtle}" Margin="0,3,0,0"/>
+                                                    <WrapPanel>
+                                                        <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding AlertaText}" Style="{StaticResource Type.Body}" Margin="8,0,0,0"
+                                                                   Visibility="{Binding TemAlerta}" Foreground="{StaticResource DangerSoft}"/>
+                                                    </WrapPanel>
+                                                    <TextBlock Text="{Binding Resumo}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                                                 </StackPanel>
-                                                <TextBlock Text="{Binding FatString}" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                                            </Grid>
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
-
-                        <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Margin="0,0,0,14" Effect="{StaticResource ElevCard}">
+                        <Border Style="{StaticResource BlocoCusto}">
                             <StackPanel>
-                                <TextBlock Text="CAIXAS DA REDE" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSubtle}"/>
-                                <TextBlock x:Name="RedeCaixasHora" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,4,0,0"/>
-                                <ItemsControl x:Name="RedeCaixasList" IsVisibleChanged="RedeCaixas_Visibilidade">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,10,0,0">
-                                                <TextBlock Text="{Binding Titulo}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding Resumo}" FontSize="13" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap" LineHeight="20"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Background="{StaticResource Surface}" CornerRadius="14" Padding="18" Effect="{StaticResource ElevCard}">
-                            <StackPanel>
-                                <TextBlock Text="MAIS VENDIDOS" FontSize="11" FontWeight="Bold" Foreground="{StaticResource TextSubtle}" Margin="0,0,0,8"/>
+                                <TextBlock Text="Produtos mais vendidos" Style="{StaticResource Type.H1}"/>
+                                <TextBlock x:Name="RedeSemProdutos" Text="Nenhum produto vendido no período." Style="{StaticResource Type.Body}" Visibility="Collapsed"/>
                                 <ItemsControl x:Name="RedeTopList">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,6,0,6">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Text="{Binding Nome}" FontSize="14" Foreground="{StaticResource TextPrimary}"/>
-                                                    <TextBlock Text="{Binding QtdString}" FontSize="12" Foreground="{StaticResource TextSubtle}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding FatString}" FontSize="14" Foreground="{StaticResource TextPrimary}" HorizontalAlignment="Right"/>
-                                            </Grid>
+                                            <DockPanel Margin="0,6,0,0">
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding FatString}" Style="{StaticResource Type.H2}" Margin="12,0,0,0"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding QtdString}" Style="{StaticResource Type.Body}" Margin="12,0,0,0"/>
+                                                <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                            </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
                         </Border>
                     </StackPanel>
-                </ScrollViewer>
-                </TabItem>
-                <TabItem x:Name="ProducaoTab" Header="Produção">
-                  <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="Producao_Loaded">
-                    <StackPanel Margin="0,0,10,0">
-                        <DockPanel>
-                            <Button x:Name="ProducaoEquipe" DockPanel.Dock="Right" Style="{StaticResource ShortcutButton}" Visibility="Collapsed"
-                                    Content="Gerenciar equipe no painel web ↗" Click="ProducaoEquipe_Click" VerticalAlignment="Center"/>
-                            <StackPanel>
-                                <TextBlock Text="Produção" Style="{StaticResource Type.Display}"/>
-                                <TextBlock x:Name="ProducaoOrigem" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </DockPanel>
-                        <DockPanel Margin="0,14,0,0">
-                            <StackPanel x:Name="ProducaoConsulta" Orientation="Horizontal" DockPanel.Dock="Left">
-                                <TextBlock Text="Dia" VerticalAlignment="Center" Style="{StaticResource Type.Body}" Margin="0,0,8,0"/>
-                                <DatePicker x:Name="ProducaoDia" Language="pt-BR" Width="126" Height="36" Style="{StaticResource PremiumDatePicker}"
-                                            SelectedDateChanged="ProducaoDia_Changed"/>
-                                <Button Content="Hoje" Style="{StaticResource ShortcutButton}" Click="ProducaoHoje_Click" Margin="8,0"/>
-                                <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="ProducaoAtualizar_Click"/>
-                            </StackPanel>
-                            <Button x:Name="ProducaoRepetir" Content="Tentar novamente" DockPanel.Dock="Right" Visibility="Collapsed"
-                                    Style="{StaticResource ShortcutButton}" Click="ProducaoRepetir_Click"/>
-                            <TextBlock x:Name="ProducaoAviso" Margin="14,0" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                        </DockPanel>
-
-                        <Border Background="{StaticResource Surface}" CornerRadius="14" Margin="0,14,0,14" Padding="18" Effect="{StaticResource ElevCard}">
-                            <StackPanel>
-                                <DockPanel>
-                                    <TextBlock x:Name="ProducaoSaldo" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center"
-                                               Style="{StaticResource Type.H1}" Foreground="{StaticResource Accent}"/>
-                                    <TextBlock Text="Produto" Style="{StaticResource Type.H2}" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                                    <ComboBox x:Name="ProducaoProduto" Style="{StaticResource PremiumComboBox}" FontSize="14" Height="38"
-                                              Background="{StaticResource BgBase}" SelectedValuePath="Id" DisplayMemberPath="Nome"
-                                              SelectionChanged="ProducaoProduto_Changed" IsEnabled="False"/>
-                                </DockPanel>
-                                <TextBlock x:Name="ProducaoTotais" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                <Grid x:Name="ProducaoEditor" Margin="0,16,0,0" IsEnabled="False">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="0.85*"/>
-                                        <ColumnDefinition Width="36"/>
-                                        <ColumnDefinition Width="1.15*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Text="Nova fornada" Style="{StaticResource Type.H2}"/>
-                                        <TextBlock x:Name="ProducaoUnidade" Style="{StaticResource Type.Caption}" Margin="0,4,0,10" TextWrapping="Wrap"/>
-                                        <TextBox x:Name="ProducaoQuantidade" Style="{StaticResource RoundedInputBox}" Padding="10,6" Background="{StaticResource BgBase}"
-                                                 AutomationProperties.Name="Quantidade produzida"/>
-                                        <Button Content="Registrar fornada" Tag="FORNADA" Click="ProducaoSalvar_Click" Margin="0,10,0,0"
-                                                Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}" FontWeight="SemiBold"
-                                                BorderThickness="0" Padding="12,10" Cursor="Hand"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="1" Width="1" Background="{StaticResource BorderSoft}"/>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Distribuir para as lojas" Style="{StaticResource Type.H2}"/>
-                                        <TextBlock Text="Preencha só os destinos da remessa. O estoque entra direto em cada loja." Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,4,0,8"/>
-                                        <ItemsControl x:Name="ProducaoDestinos">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel Margin="0,3">
-                                                        <TextBox DockPanel.Dock="Right" Width="112" Style="{StaticResource RoundedInputBox}" Padding="8,4"
-                                                                 Background="{StaticResource BgBase}" TextAlignment="Right" AutomationProperties.Name="{Binding Nome}"
-                                                                 Text="{Binding Quantidade, UpdateSourceTrigger=PropertyChanged}"/>
-                                                        <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                        <Button x:Name="ProducaoDistribuir" Content="Distribuir" Tag="EXPEDICAO" Click="ProducaoSalvar_Click" Margin="0,8,0,0"
-                                                Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}" FontWeight="SemiBold"
-                                                BorderThickness="0" Padding="12,10" Cursor="Hand"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock x:Name="ProducaoResumo" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-                        <ItemsControl x:Name="ProducaoHistorico">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="60"/>
-                                                <ColumnDefinition Width="1.4*"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Hora}" Style="{StaticResource Type.Caption}" VerticalAlignment="Center"/>
-                                            <TextBlock Grid.Column="1" Text="{Binding Produto}" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,0,10,0"/>
-                                            <TextBlock Grid.Column="2" Text="{Binding Destino}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,0,10,0"/>
-                                            <TextBlock Grid.Column="3" Text="{Binding Autor}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,0,10,0"/>
-                                            <TextBlock Grid.Column="4" Text="{Binding Quantidade}" Style="{StaticResource Type.H2}" Foreground="{Binding Cor}"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
                   </ScrollViewer>
                 </TabItem>
+                <TabItem x:Name="LojasTab" Header="Lojas" Visibility="Collapsed">
+                  <TabControl x:Name="LojasSecoes" Background="Transparent" BorderThickness="0">
+                    <TabItem x:Name="LojaDetalheTab" Header="Vendas">
+                      <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="RedeLoja_Loaded">
+                        <StackPanel Margin="0,0,12,0">
+                            <DockPanel>
+                                <Button Content="Atualizar" Style="{StaticResource RedeAcao}" DockPanel.Dock="Right" Click="RedeLojaAtualizar_Click"/>
+                                <ComboBox x:Name="RedeLojaFiltro" Style="{StaticResource RedeSeletor}" DockPanel.Dock="Right"
+                                          SelectionChanged="RedeLoja_Changed" AutomationProperties.Name="Loja das vendas"/>
+                                <TextBlock Text="Vendas da loja" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="RedeLojaAviso" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8,0,14"/>
+                            <StackPanel x:Name="RedeLojaDados" Visibility="Collapsed">
+                                <UniformGrid Columns="3" Margin="0,0,0,12">
+                                    <Border Style="{StaticResource BlocoCusto}" Margin="0,0,6,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Valor vendido" Style="{StaticResource Type.H2}"/>
+                                            <TextBlock x:Name="RedeLojaValor" Style="{StaticResource RedeValor}" Foreground="{StaticResource Accent}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource BlocoCusto}" Margin="3,0,3,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Vendas aprovadas" Style="{StaticResource Type.H2}"/>
+                                            <TextBlock x:Name="RedeLojaQuantidade" Style="{StaticResource RedeValor}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource BlocoCusto}" Margin="6,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Cancelamentos" Style="{StaticResource Type.H2}"/>
+                                            <TextBlock x:Name="RedeLojaCanceladas" Style="{StaticResource RedeValor}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </UniformGrid>
+                                <WrapPanel Margin="0,0,0,12">
+                                    <Button Style="{StaticResource RedeAcao}" Content="Conferir sobras" Tag="{Binding SelectedValue, ElementName=RedeLojaFiltro}" Click="RedeConferencia_Click"/>
+                                    <Button Style="{StaticResource RedeAcao}" Content="Ver estoque" Tag="{Binding SelectedValue, ElementName=RedeLojaFiltro}" Click="RedeEstoque_Click"/>
+                                    <Button Style="{StaticResource RedeAcao}" Content="Ver lucro da loja" Tag="{Binding SelectedValue, ElementName=RedeLojaFiltro}" Click="RedeFinanceiro_Click"/>
+                                </WrapPanel>
+                                <Border Style="{StaticResource BlocoCusto}">
+                                    <StackPanel>
+                                        <TextBlock Text="Vendas canceladas" Style="{StaticResource Type.H1}"/>
+                                        <TextBlock x:Name="RedeLojaSemCancelamento" Text="Nenhum cancelamento no período." Style="{StaticResource Type.Body}"/>
+                                        <ItemsControl x:Name="RedeLojaCancelamentos" ItemTemplate="{StaticResource MovimentoLoja}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource BlocoCusto}">
+                                    <StackPanel>
+                                        <TextBlock Text="Últimas vendas" Style="{StaticResource Type.H1}"/>
+                                        <TextBlock x:Name="RedeHistoricoAviso" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                        <ItemsControl x:Name="RedeHistorico" ItemTemplate="{StaticResource MovimentoLoja}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                      </ScrollViewer>
+                    </TabItem>
                 <TabItem x:Name="ConferenciaTab" Header="Conferência" Visibility="Collapsed">
                   <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="Conferencia_Loaded" x:Name="ConferenciaPagina">
                     <ScrollViewer.Resources>
@@ -1995,8 +1902,8 @@
                                     <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="ConferenciaAtualizar_Click"/>
                                 </StackPanel>
                                 <StackPanel>
-                                    <TextBlock Text="Sobras e desperdício" Style="{StaticResource Type.Display}"/>
-                                    <TextBlock Text="Produtos de produção · Horário de Brasília" Style="{StaticResource Type.Caption}"/>
+                                    <TextBlock Text="Conferência de sobras" Style="{StaticResource Type.Display}"/>
+                                    <TextBlock Text="Escolha a loja e o produto. Conte o que sobrou e anote o que foi descartado." TextWrapping="Wrap" Style="{StaticResource Type.Caption}"/>
                                 </StackPanel>
                             </DockPanel>
                             <Grid Margin="0,12,0,6">
@@ -2085,6 +1992,108 @@
                     </StackPanel>
                   </ScrollViewer>
                 </TabItem>
+                  </TabControl>
+                </TabItem>
+                <TabItem x:Name="ProducaoRedeTab" Header="Produção" Visibility="Collapsed">
+                  <TabControl x:Name="ProducaoSecoes" Background="Transparent" BorderThickness="0">
+                <TabItem x:Name="ProducaoTab" Header="Fornadas e envios">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="Producao_Loaded">
+                    <StackPanel Margin="0,0,10,0">
+                        <DockPanel>
+                            <StackPanel>
+                                <TextBlock Text="O que saiu do forno?" Style="{StaticResource Type.Display}"/>
+                                <TextBlock x:Name="ProducaoOrigem" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <DockPanel Margin="0,14,0,0">
+                            <StackPanel x:Name="ProducaoConsulta" Orientation="Horizontal" DockPanel.Dock="Left">
+                                <TextBlock Text="Dia" VerticalAlignment="Center" Style="{StaticResource Type.Body}" Margin="0,0,8,0"/>
+                                <DatePicker x:Name="ProducaoDia" Language="pt-BR" Width="126" Height="36" Style="{StaticResource PremiumDatePicker}"
+                                            SelectedDateChanged="ProducaoDia_Changed"/>
+                                <Button Content="Hoje" Style="{StaticResource ShortcutButton}" Click="ProducaoHoje_Click" Margin="8,0"/>
+                                <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="ProducaoAtualizar_Click"/>
+                            </StackPanel>
+                            <Button x:Name="ProducaoRepetir" Content="Tentar novamente" DockPanel.Dock="Right" Visibility="Collapsed"
+                                    Style="{StaticResource ShortcutButton}" Click="ProducaoRepetir_Click"/>
+                            <TextBlock x:Name="ProducaoAviso" Margin="14,0" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
+
+                        <Border Background="{StaticResource Surface}" CornerRadius="14" Margin="0,14,0,14" Padding="18" Effect="{StaticResource ElevCard}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock x:Name="ProducaoSaldo" DockPanel.Dock="Right" Margin="16,0,0,0" VerticalAlignment="Center"
+                                               Style="{StaticResource Type.H1}" Foreground="{StaticResource Accent}"/>
+                                    <TextBlock Text="Produto" Style="{StaticResource Type.H2}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <ComboBox x:Name="ProducaoProduto" Style="{StaticResource PremiumComboBox}" FontSize="14" Height="38"
+                                              Background="{StaticResource BgBase}" SelectedValuePath="Id" DisplayMemberPath="Nome"
+                                              SelectionChanged="ProducaoProduto_Changed" IsEnabled="False"/>
+                                </DockPanel>
+                                <TextBlock x:Name="ProducaoTotais" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <Grid x:Name="ProducaoEditor" Margin="0,16,0,0" IsEnabled="False">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="0.85*"/>
+                                        <ColumnDefinition Width="36"/>
+                                        <ColumnDefinition Width="1.15*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="Nova fornada" Style="{StaticResource Type.H2}"/>
+                                        <TextBlock x:Name="ProducaoUnidade" Style="{StaticResource Type.Caption}" Margin="0,4,0,10" TextWrapping="Wrap"/>
+                                        <TextBox x:Name="ProducaoQuantidade" Style="{StaticResource RoundedInputBox}" Padding="10,6" Background="{StaticResource BgBase}"
+                                                 AutomationProperties.Name="Quantidade produzida"/>
+                                        <Button Content="Registrar fornada" Tag="FORNADA" Click="ProducaoSalvar_Click" Margin="0,10,0,0"
+                                                Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}" FontWeight="SemiBold"
+                                                BorderThickness="0" Padding="12,10" Cursor="Hand"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="1" Background="{StaticResource BorderSoft}"/>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Text="Distribuir para as lojas" Style="{StaticResource Type.H2}"/>
+                                        <TextBlock Text="Preencha só as lojas que vão receber. O saldo entra na hora, sem confirmação da loja." Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                        <ItemsControl x:Name="ProducaoDestinos">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,3">
+                                                        <TextBox DockPanel.Dock="Right" Width="112" Style="{StaticResource RoundedInputBox}" Padding="8,4"
+                                                                 Background="{StaticResource BgBase}" TextAlignment="Right" AutomationProperties.Name="{Binding Nome}"
+                                                                 Text="{Binding Quantidade, UpdateSourceTrigger=PropertyChanged}"/>
+                                                        <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="Wrap"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <Button x:Name="ProducaoDistribuir" Content="Distribuir" Tag="EXPEDICAO" Click="ProducaoSalvar_Click" Margin="0,8,0,0"
+                                                Background="{StaticResource Accent}" Foreground="{StaticResource BgBase}" FontWeight="SemiBold"
+                                                BorderThickness="0" Padding="12,10" Cursor="Hand"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock x:Name="ProducaoResumo" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <ItemsControl x:Name="ProducaoHistorico">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,10">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="60"/>
+                                                <ColumnDefinition Width="1.4*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Hora}" Style="{StaticResource Type.Caption}" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Produto}" Style="{StaticResource Type.H2}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Destino}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding Autor}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding Quantidade}" Style="{StaticResource Type.H2}" Foreground="{Binding Cor}"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                  </ScrollViewer>
+                </TabItem>
                 <TabItem x:Name="CustosTab" Header="Custos" Visibility="Collapsed">
                   <Grid Loaded="Custos_Loaded">
                     <Grid.Resources>
@@ -2116,7 +2125,7 @@
                             <DatePicker x:Name="CustosFim" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Fim do período"/>
                             <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="CustosAtualizar_Click" Margin="10,0,0,0"/>
                         </StackPanel>
-                        <TextBlock Text="Custos e rentabilidade" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Quanto custa produzir?" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
                     </DockPanel>
                     <DockPanel Grid.Row="1" Margin="0,8,0,12">
                         <Button x:Name="CustosRepetir" Content="Tentar novamente" Style="{StaticResource ShortcutButton}" DockPanel.Dock="Right"
@@ -2241,7 +2250,7 @@
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
-                        <TabItem Header="Rentabilidade e consumo">
+                        <TabItem Header="Resultado e consumo">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="0,0,12,0">
                                     <UniformGrid Columns="2" Margin="0,0,0,12">
@@ -2287,6 +2296,8 @@
                     </TabControl>
                   </Grid>
                 </TabItem>
+                  </TabControl>
+                </TabItem>
                 <TabItem x:Name="FinanceiroTab" Header="Financeiro" Visibility="Collapsed">
                   <Grid Loaded="Financeiro_Loaded">
                     <Grid.Resources>
@@ -2313,7 +2324,7 @@
                             <DatePicker x:Name="FinanceiroFim" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Fim do período financeiro"/>
                             <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="FinanceiroAtualizar_Click" Margin="10,0,0,0"/>
                         </StackPanel>
-                        <TextBlock Text="Despesas e DRE" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                        <TextBlock Text="Lucro e despesas" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
                     </DockPanel>
                     <DockPanel Grid.Row="1" Margin="0,8,0,12">
                         <ComboBox x:Name="FinanceiroFiltroLoja" DockPanel.Dock="Left" Width="216" Margin="0,0,12,0" Style="{StaticResource OpcaoCusto}"
@@ -2323,7 +2334,7 @@
                         <TextBlock x:Name="FinanceiroAviso" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                     </DockPanel>
                     <TabControl x:Name="FinanceiroSecoes" Grid.Row="2" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
-                        <TabItem Header="DRE gerencial">
+                        <TabItem Header="Resultado (DRE)">
                             <ScrollViewer x:Name="FinanceiroPaginaDre" VerticalScrollBarVisibility="Auto">
                                 <StackPanel Margin="0,0,12,0">
                                     <Grid>
@@ -2346,6 +2357,8 @@
                                                     <TextBlock x:Name="FinanceiroLucro" Style="{StaticResource Type.Display}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                                     <TextBlock x:Name="FinanceiroMargem" Style="{StaticResource Type.Body}"/>
                                                     <TextBlock x:Name="FinanceiroAlerta" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                                    <Button x:Name="RedeExibirCustos" Content="Ver custos pendentes" Click="RedeVerCustos_Click"
+                                                            Style="{StaticResource RedeAcao}" Margin="0,8,0,0" Visibility="Collapsed"/>
                                                     <TextBlock Text="Confira as despesas que faltam e as vendas pendentes de sincronização." Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                                                 </StackPanel>
                                             </Border>
@@ -2366,7 +2379,7 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
                                                         <DockPanel Margin="0,10,0,0">
-                                                            <Button Content="Ver DRE" DockPanel.Dock="Right" Tag="{Binding Id}" Click="FinanceiroVerLoja_Click"
+                                                            <Button Content="Ver resultado" DockPanel.Dock="Right" Tag="{Binding Id}" Click="FinanceiroVerLoja_Click"
                                                                     Style="{StaticResource ShortcutButton}" Margin="10,0,0,0"/>
                                                             <StackPanel>
                                                                 <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
@@ -2383,6 +2396,7 @@
                                         <StackPanel>
                                             <TextBlock Text="Custos pendentes" Style="{StaticResource Type.H2}" Foreground="{StaticResource Accent}"/>
                                             <TextBlock x:Name="FinanceiroOrientacao" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,6"/>
+                                            <Button x:Name="RedeResolverFicha" Content="Abrir custos da produção" HorizontalAlignment="Left" Style="{StaticResource RedeAcao}" Click="RedeCustos_Click"/>
                                             <ItemsControl x:Name="FinanceiroPendencias">
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
@@ -2404,7 +2418,7 @@
                                     <Border x:Name="FinanceiroLancamento" Style="{StaticResource BlocoCusto}">
                                         <StackPanel>
                                             <TextBlock Text="Nova despesa" Style="{StaticResource Type.H1}"/>
-                                            <TextBlock Text="Use a data de competência. Despesas da rede ficam no consolidado, sem rateio. Evite lançar novamente insumos e extras já incluídos nas fichas."
+                                            <TextBlock Text="Escolha o dia a que a despesa se refere. Gastos da rede entram só no total geral. Se a receita já inclui um custo, deixe esse valor fora das despesas."
                                                        Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,6,0,10"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -2413,7 +2427,7 @@
                                                     <ColumnDefinition Width="1.1*"/>
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel Margin="0,0,10,0">
-                                                    <TextBlock Text="Competência" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <TextBlock Text="Dia da despesa" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
                                                     <DatePicker x:Name="DespesaDia" Language="pt-BR" Height="36" Style="{StaticResource PremiumDatePicker}" AutomationProperties.Name="Data de competência"/>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="1" Margin="0,0,10,0">
@@ -2481,6 +2495,80 @@
                         </TabItem>
                     </TabControl>
                   </Grid>
+                </TabItem>
+                <TabItem x:Name="EstoqueRedeTab" Header="Estoque" Visibility="Collapsed">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto" Loaded="RedeLoja_Loaded">
+                    <StackPanel Margin="0,0,12,0">
+                        <DockPanel>
+                            <Button Content="Atualizar" DockPanel.Dock="Right" Style="{StaticResource RedeAcao}" Click="RedeLojaAtualizar_Click"/>
+                            <ComboBox x:Name="RedeEstoqueFiltro" DockPanel.Dock="Right" Style="{StaticResource RedeSeletor}"
+                                      SelectionChanged="RedeLoja_Changed" AutomationProperties.Name="Loja do estoque"/>
+                            <TextBlock Text="Estoque da loja" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock Text="Consulte o último saldo enviado pela loja. Sem contagem significa que a quantidade ainda é desconhecida."
+                                   Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                        <DockPanel>
+                            <ComboBox x:Name="RedeEstoqueSituacao" Style="{StaticResource PremiumComboBox}" FontSize="14" Width="225" Height="36" DockPanel.Dock="Right"
+                                      SelectionChanged="RedeEstoque_Filtrar" AutomationProperties.Name="Situação do estoque">
+                                <ComboBoxItem Content="Todos os produtos"/>
+                                <ComboBoxItem Content="Precisa repor"/>
+                                <ComboBoxItem Content="Sem contagem"/>
+                            </ComboBox>
+                            <TextBlock Text="Buscar produto" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <TextBox x:Name="RedeEstoqueBusca" Style="{StaticResource CampoCusto}" TextChanged="RedeEstoque_Filtrar" Margin="0,0,12,0" AutomationProperties.Name="Buscar produto no estoque da loja"/>
+                        </DockPanel>
+                        <TextBlock x:Name="RedeEstoqueAviso" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,10,0,14"/>
+                        <Border Style="{StaticResource BlocoCusto}">
+                            <ItemsControl x:Name="RedeEstoqueLista">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,6">
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Situacao}" Foreground="{Binding Cor}" Style="{StaticResource Type.H2}" Width="136" TextAlignment="Right"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Quantidade}" Style="{StaticResource Type.Body}" Margin="12,0,0,0"/>
+                                            <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+                  </ScrollViewer>
+                </TabItem>
+                <TabItem x:Name="GestaoTab" Header="Gestão" Visibility="Collapsed">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Atualizar" Style="{StaticResource RedeAcao}" Click="RedeMonitorAtualizar_Click"/>
+                            <TextBlock Text="Os caixas estão enviando as vendas?" Style="{StaticResource Type.Display}" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock x:Name="RedeCaixasHora" Style="{StaticResource Type.Caption}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8,0,12"
+                                   Text="Depois de 3 minutos sem contato, o caixa fica atrasado. Após 10, fica sem sinal. Se a loja estiver aberta, confira a internet e clique em Sincronizar Agora no caixa da loja."/>
+                        <ItemsControl x:Name="RedeCaixasList" IsVisibleChanged="RedeCaixas_Visibilidade">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Titulo}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Resumo}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" LineHeight="21" Margin="0,6,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource BlocoCusto}">
+                            <DockPanel>
+                                <Button x:Name="ProducaoEquipe" Style="{StaticResource RedeAcao}" DockPanel.Dock="Right" Visibility="Collapsed"
+                                        Content="Abrir painel web ↗" Click="ProducaoEquipe_Click"/>
+                                <StackPanel>
+                                    <TextBlock Text="Equipe de produção" Style="{StaticResource Type.H1}"/>
+                                    <TextBlock Text="Para escolher quem pode registrar fornadas e envios, entre como dono no painel web e abra Gestão → Equipe."
+                                               Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                  </ScrollViewer>
                 </TabItem>
               </TabControl>
             </TabItem>

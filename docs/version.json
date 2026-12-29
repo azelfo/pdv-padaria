@@ -1,8 +1,8 @@
 {
-    "notes":  "Pão por valor ou quantidade com preço unitário da loja. No painel do dono, registre despesas e consulte a DRE gerencial estimada de cada loja ou da rede.",
-    "version":  "1.1.25",
+    "notes":  "Painel da Rede com vendas, despesas, lucro estimado e avisos sobre caixas, contagens e reposição. Abra Lojas para conferir as sobras e Financeiro para ver o resultado.",
+    "version":  "1.1.26",
     "url":  "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-    "sha256":  "ac4fe624c23c0e5dafe118d63603231c3dd81be5c76a90584d26ec17bbd37a31",
-    "fullUrl":  "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.25/Setup_PadariaVenancio_Completo.exe",
-    "fullSha256":  "e1cb55bbf48d3f8ee0ab49af9626269a8b5e6024c9a20b582a3cbea1aba2fa1f"
+    "sha256":  "a07cc564609f6b3c48e1ededa2695353ffd1462a919b7772771c8cb2d1bd1df7",
+    "fullUrl":  "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.26/Setup_PadariaVenancio_Completo.exe",
+    "fullSha256":  "7142c14b87b2cee004eab4515fb89832e631081c0b5a42c009d991c9f536a56b"
 }

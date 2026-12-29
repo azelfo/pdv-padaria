@@ -20,7 +20,7 @@
   --bg:#0f1115; --card:#1a1d24; --card2:#21262f; --line:#2b313c;
   --text:#e5e7eb; --muted:#9aa3b2; --accent:#F59E0B; --accent-fg:#1a1205;
   --green:#22c55e; --red:#ef4444; --red-soft:#fca5a5;
-  --tab-h:56px;
+  --tab-h:66px;
   --sb:env(safe-area-inset-bottom,0px);
   --st:env(safe-area-inset-top,0px);
 }
@@ -93,26 +93,68 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 }
 .periods button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 
-/* -------- KPIs -------- */
-.totais{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-@media(min-width:400px){.totais{grid-template-columns:1fr 1fr 1fr}}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
-.kpi .v{font-size:20px;font-weight:700;color:var(--accent)}
-.kpi .l{font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.5px}
+/* -------- Visão geral -------- */
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#conteudoRede:focus{outline:0}
+#dashParcial{font-size:13px;line-height:1.35}
+#dashParcial:empty{display:none}
+#dash input[type=date],#dash input[type=datetime-local]{color-scheme:dark;min-width:0}
+#dash :is(input,button,select,summary){scroll-margin-block:90px}
+#dash select{appearance:auto}
+#dash h2{font-size:21px;letter-spacing:-.3px}
+#menuLojas h2,#menuGestao h2,#tab-estoque h2{margin-bottom:12px}
+.apoio,.guia{font-size:14px;line-height:1.45;font-weight:400;color:var(--muted)}
+.guia,.titulo-rede{margin-bottom:14px}
+.titulo-rede{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.titulo-rede .btn-sm{padding:9px 14px;font-size:14px;min-height:44px}
+#tab-dashboard{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dashLeitura:not(:empty){padding-block:8px}
+#dashResumo h3,#dashResumo summary{font-weight:600;font-size:16px}
+#dashResumo summary{cursor:pointer;padding-block:4px}
+#dashResumo .card{padding:16px;margin-bottom:12px}
+#dashResumo .resumo-rede{padding:0 16px}
+#dashResumo button{background:none;color:inherit;text-align:left;width:100%}
+#dashResumo .ir{font-size:14px;color:var(--accent);min-height:44px}
+.resumo-vendas,#abrirFinanceiro{display:grid;gap:6px;padding-block:16px;position:relative}
+#tFat{font-size:clamp(26px,7vw,34px);color:var(--accent);letter-spacing:-.5px}
+#abrirFinanceiro{border-top:1px solid var(--line);border-radius:0;gap:10px}
+#abrirFinanceiro .ir{min-height:0}
+.resumo-valores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.resumo-valores>span{font-size:13px;color:var(--muted);font-weight:500}
+.resumo-valores strong{display:block;margin-top:4px;font-size:clamp(16px,4vw,20px);color:var(--text)}
+#dashLucro.positivo{color:var(--green)}
+#dashLucro.negativo{color:var(--red-soft)}
+#dashLucro.pendente{color:var(--accent)}
+.seta{font-size:24px;line-height:1;color:var(--accent)}
+.resumo-vendas .seta{position:absolute;right:0;top:calc(50% - 12px)}
+#dashResumo .atalho{display:flex;align-items:center;gap:12px;justify-content:space-between;border-radius:0;
+  padding-block:13px;min-height:52px;line-height:1.35}
+.atalho+.atalho{border-top:1px solid var(--line)}
+.atalho .apoio{display:block;margin-top:3px;font-size:13px}
+#dashResumo .atalho:last-child{padding-bottom:2px}
+.atalho .valor{text-align:right;flex:1 0 36%}
+#dashAvisos h3{color:var(--accent)}
+#dashAcoes details summary.ir{min-height:44px;padding-top:14px;font-size:14px}
+.forno-linha .apoio{margin-top:12px;font-size:13px}
+#dashForno .forno-linha{border-top:1px solid var(--line);padding-block:10px;font-size:14px}
+.forno-linha dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:10px;gap:6px}
+.forno-linha dt{font-size:12px;color:var(--muted)}
+.forno-linha dd{font-size:16px;font-weight:600;margin-top:4px}
+#dashHoje .ir{padding-bottom:0}
+@media(max-width:375px){
+  .wrap{padding-inline:10px}
+  #dashResumo .card{padding:12px}
+  #dashResumo .resumo-rede{padding:0 12px}
+  .resumo-valores>span{font-size:12px}
+  .forno-linha dl{grid-template-columns:repeat(2,1fr)}
+}
+@media(min-width:760px){
+  #dashResumo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
+  #dashResumo .resumo-rede,#atualizado,.resumo-rede+section.hidden+section{grid-column:1/-1}
+  #dashResumo .resumo-rede:has(#abrirFinanceiro:not(.hidden)){display:grid;grid-template-columns:2fr 3fr;align-items:center;gap:20px}
+  #abrirFinanceiro{border-top:0;border-left:1px solid var(--line);padding-left:20px}
+}
 
-/* -------- LOJAS -------- */
-.loja{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);gap:12px}
-.loja:last-child{border-bottom:none}
-.loja .nome{font-weight:600;font-size:15px}
-.loja .meta{font-size:12px;color:var(--muted);margin-top:3px}
-.loja .fat{font-size:17px;font-weight:700;white-space:nowrap}
-.badge{display:inline-block;font-size:11px;padding:2px 7px;border-radius:6px;margin-left:6px}
-.badge.alerta{background:rgba(239,68,68,.15);color:var(--red-soft)}
-/* "sem contagem" é pendência de cadastro, não urgência — fica discreto de propósito. */
-.pend{color:var(--muted);opacity:.85}
-
-/* -------- SEC / TOP -------- */
-.sec-title{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
 .top{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px;gap:12px}
 .top:last-child{border-bottom:none}
 .top .q{color:var(--muted);font-size:12px}
@@ -137,11 +179,23 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
   display:flex;flex-direction:column;align-items:center;gap:3px;
   height:var(--tab-h);
 }
-.tab-icon{font-size:22px;line-height:1}
-.tab-btn.on{color:var(--accent)}
+.tab-btn svg{height:22px;width:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tab-btn{font-size:clamp(10px,2.9vw,14px);justify-content:center;gap:6px;border-top:2px solid transparent}
+.tab-btn.on{color:var(--accent);border-color:currentColor}
+@media(min-width:760px){
+  .bottom-tabs{justify-content:center}
+  .tab-btn{max-width:150px}
+}
 .tab-pane{display:none}
 .tab-pane.on{display:block}
-@media(max-width:360px){.tab-btn{font-size:10px}}
+@media(max-width:359px){
+  :root{--tab-h:98px}
+  .bottom-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tab-btn{flex-direction:row;font-size:12px;gap:4px;height:48px}
+  .tab-btn svg{width:17px;height:17px}
+  #prCustos .ct-visoes{display:grid;grid-template-columns:repeat(2,1fr)}
+  #menuLojas .periods{gap:4px}
+}
 
 /* -------- PRODUÇÃO -------- */
 #tab-producao{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -169,10 +223,9 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 #prDia,#cfDia{min-width:0;flex:1}
 #prPainel>.periods{flex-wrap:wrap}
 #prPainel>.periods button{min-width:0}
-#prPainel>.periods #prAbaConferencia{flex:1.55}
+#prPainel>.periods #prAbaLancar{flex:1.6}
 @media(max-width:420px){
-  #prPainel>.periods button{flex:1 1 25%;font-size:13px;padding-inline:2px}
-  #prPainel>.periods #prAbaConferencia{flex:1.4 1 34%}
+  #prPainel>.periods button{font-size:13px;padding-inline:2px}
 }
 #prConferencia summary{cursor:pointer;line-height:1.5}
 #prConferencia .cf-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
@@ -229,13 +282,6 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 }
 
 /* -------- FINANCEIRO DO PROPRIETÁRIO -------- */
-#abrirFinanceiro{
-  width:100%;display:flex;align-items:center;gap:12px;text-align:left;color:var(--text);
-  background:var(--card);border:1px solid var(--line);padding:13px 15px;border-radius:14px;margin-bottom:14px
-}
-#abrirFinanceiro svg{flex:none;color:var(--accent)}
-#abrirFinanceiro small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
-#abrirFinanceiro .seta{margin-left:auto;color:var(--accent);font-size:24px}
 #tab-financeiro{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #tab-financeiro fieldset{min-width:0;border:none}
 #tab-financeiro .muted{font-size:13px;line-height:1.5}
@@ -434,7 +480,7 @@ button.fin-linha span.muted{display:block;font-weight:400}
 <!-- ===== APP ===== -->
 <div id="dash" class="hidden">
 
-  <header class="app-header">
+  <header class="app-header" aria-label="Painel da rede">
     <img src="logo.png" alt="Padaria Venâncio" class="brand-logo" />
     <div class="header-right">
       <span id="oi" class="muted" style="font-size:12px"></span>
@@ -442,56 +488,87 @@ button.fin-linha span.muted{display:block;font-weight:400}
     </div>
   </header>
 
-  <div class="wrap">
+  <main class="wrap" id="conteudoRede" tabindex="-1">
 
     <!-- ABA: DASHBOARD -->
     <div id="tab-dashboard" class="tab-pane on">
-      <div class="periods" id="dashPeriods">
+      <div class="titulo-rede">
+        <div><h2>Como vai a padaria?</h2><p class="apoio" id="dashFaixa"></p></div>
+        <button class="btn-sm" id="dashAtualizar">Atualizar</button>
+      </div>
+      <div class="periods" id="dashPeriods" role="group" aria-label="Período das vendas e do lucro">
         <button data-d="0" class="on">Hoje</button>
         <button data-d="7">7 dias</button>
         <button data-d="30">30 dias</button>
-        <button data-d="custom">📅</button>
+        <button data-d="custom">Datas</button>
       </div>
       <div id="dashCustom" class="custom-range hidden">
-        <label>De</label>
+        <label for="dashDe">De</label>
         <input id="dashDe" type="datetime-local" />
-        <label>Até</label>
+        <label for="dashAte">Até</label>
         <input id="dashAte" type="datetime-local" />
         <button class="btn-primary" id="dashAplicar" style="margin-top:12px">Aplicar período</button>
       </div>
 
-      <div class="totais">
-        <div class="kpi"><div class="v" id="tFat">—</div><div class="l">Faturamento</div></div>
-        <div class="kpi"><div class="v" id="tVendas">—</div><div class="l">Vendas</div></div>
-        <div class="kpi"><div class="v" id="tLojas">—</div><div class="l">Lojas</div></div>
+      <div id="dashErr" class="err hidden" role="alert"></div>
+      <div id="dashLeitura" role="status" class="apoio"></div>
+      <div id="dashResumo">
+        <div class="card resumo-rede">
+          <button id="dashVendas" class="resumo-vendas">
+            <span>Quanto vendeu?</span>
+            <strong id="tFat">—</strong>
+            <span class="apoio"><span id="tVendas">—</span> <span id="rotuloVendas">vendas</span> em <span id="tLojas">—</span> <span id="rotuloLojas">lojas</span></span>
+            <span id="dashParcial" class="cf-alerta"></span>
+            <span class="seta" aria-hidden="true">›</span>
+          </button>
+          <button id="abrirFinanceiro" class="hidden" aria-controls="tab-financeiro">
+            <span class="resumo-valores"><span>Despesas lançadas<strong id="dashDespesas">—</strong></span>
+              <span><span id="rotuloLucro">Lucro estimado</span><strong id="dashLucro">—</strong></span></span>
+            <span class="apoio" id="dashMotivo"></span>
+            <span class="ir">Ver resultado e despesas <span aria-hidden="true">›</span></span>
+          </button>
+        </div>
+
+        <section class="card hidden" id="dashAvisos">
+          <h3>O que conferir agora</h3>
+          <div id="dashAcoes"></div>
+        </section>
+        <section class="card">
+          <h3>Vendas por loja</h3>
+          <div id="lojas"></div>
+        </section>
+        <section class="card hidden" id="dashHoje">
+          <div class="titulo-rede"><h3>Produção de hoje</h3><span class="apoio" id="dashDia"></span></div>
+          <div id="dashForno"></div>
+          <button class="link ir" id="dashContar">Conferir sobras por loja ›</button>
+        </section>
+        <details class="card"><summary>Produtos mais vendidos</summary>
+          <div id="top"></div>
+        </details>
+        <div class="sub" id="atualizado"></div>
       </div>
+    </div>
 
-      <button id="abrirFinanceiro" class="hidden" aria-controls="tab-financeiro">
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 3v17h16M8 15l4-5 3 2 5-7M15 5h5v5"/>
-        </svg>
-        <span>Despesas e DRE<small>Lucro da rede e de cada loja</small></span>
-        <span class="seta" aria-hidden="true">›</span>
-      </button>
-
-      <div class="card">
-        <div class="sec-title">Por loja</div>
-        <div id="lojas"></div>
+    <div id="menuLojas" class="hidden">
+      <h2>Lojas</h2>
+      <div class="periods" role="group" aria-label="Lojas">
+        <button id="irVendas" class="on">Vendas</button>
+        <button id="prAbaConferencia" class="hidden">Conferência</button>
+        <button id="irPao" class="hidden">Pão</button>
       </div>
-
-      <div class="card">
-        <div class="sec-title">Produtos mais vendidos</div>
-        <div id="top"></div>
+    </div>
+    <div id="menuGestao" class="hidden">
+      <h2>Gestão</h2>
+      <div class="periods" role="group" aria-label="Gestão">
+        <button id="irCaixas" class="on">Caixas</button>
+        <button id="prAbaEquipe" class="hidden">Equipe</button>
       </div>
-
-      <div id="dashErr" class="err hidden"></div>
-      <div class="sub" id="atualizado"></div>
     </div>
 
     <!-- FINANCEIRO -->
     <div id="tab-financeiro" class="tab-pane">
       <div class="caixas-head">
-        <button class="btn-sm" id="finVoltar">‹ Início</button>
+        <button class="btn-sm" id="finVoltar" aria-label="Voltar à visão geral">‹ Voltar</button>
         <h2>Financeiro</h2>
         <button class="btn-sm" id="finAtualizar">Atualizar</button>
       </div>
@@ -503,7 +580,7 @@ button.fin-linha span.muted{display:block;font-weight:400}
       </div>
       <fieldset id="finPainel" class="hidden">
         <div class="periods" role="group" aria-label="Financeiro">
-          <button id="finAbaDre" aria-pressed="true" class="on">DRE gerencial</button>
+          <button id="finAbaDre" aria-pressed="true" class="on">Resultado</button>
           <button id="finAbaDespesas" aria-pressed="false">Despesas</button>
         </div>
         <div class="card">
@@ -521,14 +598,14 @@ button.fin-linha span.muted{display:block;font-weight:400}
             <button class="btn-sm" id="finAplicar">Aplicar período</button>
             <p class="muted fin-nota">Até 93 dias, incluindo as duas datas, no horário de Brasília.</p>
           </details>
-          <label for="finLoja">Visão</label>
+          <label for="finLoja">Qual loja você quer ver?</label>
           <select id="finLoja"></select>
         </div>
 
         <div id="finDre">
           <div class="card">
             <h3 id="finTitulo"></h3>
-            <div class="muted">Lucro líquido estimado</div>
+            <div class="muted" id="finRotulo">Lucro líquido estimado</div>
             <div id="finLucro"></div>
             <p class="muted" id="finMargem"></p>
             <div id="finTotais"></div>
@@ -549,9 +626,10 @@ button.fin-linha span.muted{display:block;font-weight:400}
             <div id="finLojas"></div>
           </div>
           <div class="card">
-            <h3>DRE gerencial estimada</h3>
+            <h3>Como chegamos ao resultado</h3>
+            <p class="muted">A DRE mostra o que foi vendido e o que foi descontado até chegar ao lucro.</p>
             <div id="finDemonstrativo"></div>
-            <p class="muted fin-nota">As despesas entram pela data de competência informada. Confira se faltam lançamentos e se os caixas enviaram todas as vendas e movimentações.</p>
+            <p class="muted fin-nota">Use a data a que a despesa se refere. Confira se registrou todos os gastos e se os caixas enviaram as vendas.</p>
             <button class="link" id="finCaixas">Conferir sincronização dos caixas →</button>
           </div>
         </div>
@@ -562,13 +640,13 @@ button.fin-linha span.muted{display:block;font-weight:400}
             <p class="muted">Evite lançar novamente custos de ingredientes ou extras já incluídos nas fichas técnicas.</p>
             <label for="finDestino">Quem assume a despesa?</label>
             <select id="finDestino"></select>
-            <p class="muted fin-nota">Uma despesa da rede entra apenas no consolidado. Não há rateio automático entre lojas.</p>
+            <p class="muted fin-nota">Um gasto geral conta só no resultado da rede. Para descontar de uma loja, escolha a loja.</p>
             <label for="finCategoria">Categoria</label>
             <select id="finCategoria"></select>
             <label for="finDescricao">Descrição</label>
             <input id="finDescricao" autocomplete="off" minlength="3" maxlength="140" />
             <div class="fin-dupla fin-nota">
-              <div><label for="finDia">Competência</label><input id="finDia" type="date" min="2000-01-01" /></div>
+              <div><label for="finDia">Data da despesa</label><input id="finDia" type="date" min="2000-01-01" /></div>
               <div><label for="finValor">Valor (R$)</label><input id="finValor" inputmode="decimal" placeholder="0,00" autocomplete="off" /></div>
             </div>
             <p id="finPrevia" class="fin-nota" aria-live="polite"></p>
@@ -598,20 +676,19 @@ button.fin-linha span.muted{display:block;font-weight:400}
     <!-- ABA: PRODUÇÃO -->
     <div id="tab-producao" class="tab-pane">
       <div class="caixas-head">
-        <div><h2>Produção</h2><div class="muted" id="prOrigem"></div></div>
+        <div><h2 id="prTitulo">Produção</h2><div class="muted" id="prOrigem"></div></div>
         <button class="btn-sm" id="prAtualizar">Atualizar</button>
       </div>
       <div id="prStatus" role="status"></div>
       <fieldset id="prPainel" class="hidden">
-        <div class="periods" role="group" aria-label="Produção">
-          <button id="prAbaLancar" aria-pressed="true" class="on">Lançar</button>
-          <button id="prAbaResumo" aria-pressed="false">Resumo</button>
-          <button id="prAbaConferencia" aria-pressed="false" class="hidden">Conferência</button>
+        <div class="periods" id="menuForno" role="group" aria-label="Produção">
+          <button id="prAbaLancar" aria-pressed="true" class="on">Fornadas e envios</button>
+          <button id="prAbaResumo" aria-pressed="false">Histórico</button>
           <button id="prAbaCustos" aria-pressed="false" class="hidden">Custos</button>
-          <button id="prAbaEquipe" aria-pressed="false" class="hidden">Equipe</button>
         </div>
 
         <div id="prLancar" class="card">
+          <p class="guia">Escolha o produto. Registre quanto fez e depois quanto vai para cada loja.</p>
           <label for="prProduto">Produto</label>
           <select id="prProduto"></select>
           <div id="prLancamento" class="hidden">
@@ -654,7 +731,7 @@ button.fin-linha span.muted{display:block;font-weight:400}
 
         <div id="prConferencia" class="hidden">
           <div class="card">
-            <h3>Conferência por loja</h3>
+            <p class="guia">Registre primeiro o que foi descartado. Depois conte o que sobrou na loja. O painel compara a contagem com o saldo esperado.</p>
             <label for="cfDia">Dia da conferência (horário de Brasília)</label>
             <div class="pr-linha">
               <input id="cfDia" type="date" />
@@ -697,6 +774,7 @@ button.fin-linha span.muted{display:block;font-weight:400}
         </div>
 
         <div id="prCustos" class="hidden">
+          <p class="guia">Comece pelo preço dos ingredientes. Na ficha técnica, informe a receita e quantas unidades ela rende.</p>
           <div class="ct-visoes" role="group" aria-label="Custos de produção">
             <button id="ctAbaIngredientes" aria-pressed="true" class="on">Ingredientes</button>
             <button id="ctAbaFicha" aria-pressed="false">Ficha técnica</button>
@@ -826,9 +904,10 @@ button.fin-linha span.muted{display:block;font-weight:400}
     <!-- ABA: CAIXAS -->
     <div id="tab-caixas" class="tab-pane">
       <div class="caixas-head">
-        <div><h2>Caixas da rede</h2><div class="muted" id="caixasHora" role="status"></div></div>
+        <div><h2>Os caixas estão enviando as vendas?</h2><div class="muted" id="caixasHora" role="status"></div></div>
         <button class="btn-sm" id="caixasReload">Atualizar</button>
       </div>
+      <p class="guia">Se a loja estiver aberta e o caixa sem sinal, confira se o PDV está aberto e conectado à internet. Algumas vendas podem ainda não aparecer.</p>
       <div id="caixasLista"></div>
       <p class="sub">Atualização a cada minuto. Horários de Brasília.</p>
       <p class="sub">Após 3 minutos sem contato, o caixa fica atrasado. Após 10, fica sem sinal. As pendências são as do último contato.</p>
@@ -836,9 +915,11 @@ button.fin-linha span.muted{display:block;font-weight:400}
 
     <!-- ABA: ESTOQUE -->
     <div id="tab-estoque" class="tab-pane">
+      <h2>Estoque</h2>
+      <p class="guia">Escolha a loja para consultar ou ajustar os produtos. Use Repor para ver o que acabou ou está no mínimo.</p>
       <div class="estq-header">
-        <select id="estqLoja"></select>
-        <button class="btn-sm" id="estqReload">↻</button>
+        <select id="estqLoja" aria-label="Escolher loja"></select>
+        <button class="btn-sm" id="estqReload" aria-label="Atualizar">↻</button>
       </div>
 
       <input id="estqBusca" type="search" placeholder="Buscar produto..." style="margin-bottom:12px" />
@@ -865,21 +946,22 @@ button.fin-linha span.muted{display:block;font-weight:400}
 
     <!-- ABA: VENDAS -->
     <div id="tab-vendas" class="tab-pane">
+      <p class="guia">Escolha uma loja e toque em uma venda para ver os itens e o pagamento.</p>
       <div class="estq-header">
-        <select id="vendaLoja"></select>
-        <button class="btn-sm" id="vendaReload">↻</button>
+        <select id="vendaLoja" aria-label="Escolher loja"></select>
+        <button class="btn-sm" id="vendaReload" aria-label="Atualizar">↻</button>
       </div>
 
       <div class="periods" id="vendaPeriods">
         <button data-d="0" class="on">Hoje</button>
         <button data-d="7">7 dias</button>
         <button data-d="30">30 dias</button>
-        <button data-d="custom">📅</button>
+        <button data-d="custom">Datas</button>
       </div>
       <div id="vendaCustom" class="custom-range hidden">
-        <label>De</label>
+        <label for="vendaDe">De</label>
         <input id="vendaDe" type="datetime-local" />
-        <label>Até</label>
+        <label for="vendaAte">Até</label>
         <input id="vendaAte" type="datetime-local" />
         <button class="btn-primary" id="vendaAplicar" style="margin-top:12px">Aplicar período</button>
       </div>
@@ -895,9 +977,10 @@ button.fin-linha span.muted{display:block;font-weight:400}
 
     <!-- ABA: PÃO -->
     <div id="tab-pao" class="tab-pane">
+      <p class="guia">A data muda só o valor vendido. Os saldos são do sistema. Para comparar com os pães que você contou, use Conferência.</p>
       <div class="estq-header">
-        <select id="paoLoja"></select>
-        <button class="btn-sm" id="paoReload">↻</button>
+        <select id="paoLoja" aria-label="Escolher loja"></select>
+        <button class="btn-sm" id="paoReload" aria-label="Atualizar">↻</button>
       </div>
 
       <label for="paoDia">Vendas do dia</label>
@@ -918,26 +1001,26 @@ button.fin-linha span.muted{display:block;font-weight:400}
       <div id="paoErr" class="err hidden"></div>
     </div>
 
-  </div>
+  </main>
 
   <nav class="bottom-tabs" id="abasRede" aria-label="Seções da rede">
-    <button class="tab-btn on" data-tab="dashboard">
-      <span class="tab-icon">📊</span>Início
+    <button class="tab-btn on" data-tab="dashboard" aria-current="page">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/></svg>Visão geral
     </button>
     <button class="tab-btn" data-tab="vendas">
-      <span class="tab-icon">🧾</span>Vendas
-    </button>
-    <button class="tab-btn" data-tab="pao">
-      <span class="tab-icon">🥖</span>Pão
-    </button>
-    <button class="tab-btn" data-tab="estoque">
-      <span class="tab-icon">📦</span>Estoque
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11v10h18V11M2 9l2-6h16l2 6a3 3 0 0 1-5 2 3 3 0 0 1-5 0 3 3 0 0 1-5 0 3 3 0 0 1-5-2zM9 21v-6h6v6"/></svg>Lojas
     </button>
     <button class="tab-btn hidden" data-tab="producao" id="abaProducao">
-      <span class="tab-icon" aria-hidden="true">🥐</span>Produção
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17a9 9 0 0 1 18 0M2 17h20v3H2zM9 9l2 3m3-3 2 3M9 2v2m5-2v2"/></svg>Produção
     </button>
-    <button class="tab-btn" data-tab="caixas">
-      <span class="tab-icon" aria-hidden="true">🖥️</span>Caixas
+    <button class="tab-btn hidden" data-tab="financeiro" id="abaFinanceiro">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 8V5H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h16V8H5M21 12h-5a2 2 0 0 0 0 4h5"/></svg>Financeiro
+    </button>
+    <button class="tab-btn hidden" data-tab="estoque" id="abaEstoque">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg>Estoque
+    </button>
+    <button class="tab-btn hidden" data-tab="caixas" id="abaGestao">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>Gestão
     </button>
   </nav>
 
@@ -1035,67 +1118,195 @@ async function rpc(fn, body, signal){
   }
 }
 
-function pad(n){return String(n).padStart(2,'0')}
-function fmtLocal(d){
-  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
-}
-// Calcula {de, ate} (strings 'YYYY-MM-DDTHH:MM:SS') a partir do estado de período.
+// Os caixas gravam o horário civil de Brasília. Vendas usa <= no fim,
+// enquanto o painel usa <. Inclua a última fração de segundo nos dois.
 function calcPeriodo(st){
+  let de, fim;
   if(st.dias==='custom'){
-    if(!st.de || !st.ate) return null;
-    // datetime-local vem como 'YYYY-MM-DDTHH:MM'; completa segundos.
-    return { de: st.de+':00', ate: st.ate+':59' };
+    if(!st.de || !st.ate || st.de>st.ate) return null;
+    de = st.de + ':00';
+    fim = st.ate;
+  }else{
+    const hoje = diaBrasilia();
+    const inicio = new Date(Date.parse(hoje) - (Math.max(st.dias,1)-1)*86400000);
+    de = inicio.toISOString().slice(0,10)+'T00:00:00';
+    fim = hoje+'T23:59';
   }
-  const ate = new Date(), de = new Date();
-  const d = parseInt(st.dias,10)||0;
-  if(d===0){ de.setHours(0,0,0,0); }
-  else { de.setDate(de.getDate()-d); de.setHours(0,0,0,0); }
-  const fim = new Date(ate); fim.setHours(23,59,59,999);
-  return { de: fmtLocal(de), ate: fmtLocal(fim) };
+  const exclusivo = new Date(Date.parse(fim+':00Z')+60000).toISOString().slice(0,19);
+  return { de, ate:fim+':59.999999', exclusivo };
 }
 
-// ---- Dashboard ----
-async function buscar(){
-  const p = calcPeriodo(dashPeriodo);
-  if(!p) throw new Error("Selecione as datas De e Até.");
-  const data = await rpc('get_dashboard_rede', { p_email:creds.email, p_password:creds.senha, p_from:p.de, p_to:p.ate });
-  if(data.error) throw Object.assign(new Error(data.error==='invalid_credentials'?"E-mail ou senha inválidos":data.error==='forbidden'?"Sem acesso ao painel":data.error), {codigo:data.error});
+// ---- Visão geral ----
+let leituraDash = 0;
+let resumoAtual = null;
+function intervaloFinanceiro(p){
+  const inicio = p.de.slice(0,10), fim = p.ate.slice(0,10);
+  if(!p.de.endsWith('T00:00:00') || !p.ate.endsWith('T23:59:59.999999') ||
+     fim>diaBrasilia() || Date.parse(fim)-Date.parse(inicio)>92*86400000) return null;
+  return {p_inicio:inicio,p_fim:fim};
+}
+async function buscar(p=calcPeriodo(dashPeriodo)){
+  if(!p) throw new Error("Confira as datas de início e fim.");
+  const data = await rpcPr('get_dashboard_rede', {p_from:p.de,p_to:p.exclusivo});
+  if(data.error) throw Object.assign(new Error(data.error==='invalid_credentials'?"E-mail ou senha inválidos":data.error==='forbidden'?"Sem acesso ao painel":'Não foi possível consultar as vendas. Confira a conexão e tente de novo.'), {codigo:data.error});
+  if(![data.rede?.faturamento_centavos,data.rede?.vendas_qtd,data.rede?.lojas_total].every(Number.isSafeInteger) ||
+     !Array.isArray(data.lojas)) throw new Error('O resumo de vendas veio incompleto. Tente atualizar.');
   return data;
 }
-
-function renderDash(d){
+function renderDash(d,p=calcPeriodo(dashPeriodo)){
+  const de = dataFin(p.de.slice(0,10)), ate = dataFin(p.ate.slice(0,10));
+  $('dashFaixa').textContent = dashPeriodo.dias==='custom'
+    ? de+' '+p.de.slice(11,16)+' a '+ate+' '+p.ate.slice(11,16)
+    : de===ate ? 'Hoje, '+de : de+' a '+ate;
+  $('dashLeitura').textContent = '';
+  $('dashResumo').classList.remove('hidden');
+  $('dashErr').classList.add('hidden');
   $('tFat').textContent = brl(d.rede.faturamento_centavos);
   $('tVendas').textContent = d.rede.vendas_qtd;
+  $('rotuloVendas').textContent = d.rede.vendas_qtd===1?'venda':'vendas';
   $('tLojas').textContent = d.rede.lojas_total;
-
-  lojasList = (d.lojas||[]).map(l => ({ storeId: l.storeId||l.store_id||'', nome: l.nome }));
+  $('rotuloLojas').textContent = d.rede.lojas_total===1?'loja':'lojas';
+  lojasList = d.lojas.map(l=>({storeId:l.storeId||l.store_id||'',nome:l.nome}));
   preencherSeletorLojas();
-
-  $('lojas').innerHTML = (d.lojas||[]).map(l=>`
-    <div class="loja">
-      <div>
-        <div class="nome">${textoHtml(l.nome)}${badgeEstoque(l)}</div>
-        <div class="meta">${textoHtml(l.vendas_qtd)} venda(s) · ${textoHtml(l.estoque_produtos)} produtos${l.estoque_sem_lancamento>0?` · <span class="pend">${textoHtml(l.estoque_sem_lancamento)} sem contagem</span>`:''}</div>
-      </div>
-      <div class="fat">${brl(l.faturamento_centavos)}</div>
-    </div>`).join('');
-
-  $('top').innerHTML = (d.top_produtos||[]).length
+  $('lojas').innerHTML = d.lojas.map((l,i)=>`
+    <button class="atalho" data-vendas="${i}">
+      <span>${textoHtml(l.nome)}<span class="apoio">${textoHtml(l.vendas_qtd)} ${l.vendas_qtd===1?'venda':'vendas'}</span></span>
+      <span class="valor">${Number.isSafeInteger(l.faturamento_centavos)?brl(l.faturamento_centavos):'—'}</span>
+      <span class="seta" aria-hidden="true">›</span>
+    </button>`).join('') || '<p class="apoio">Nenhuma loja cadastrada.</p>';
+  $('top').innerHTML = d.top_produtos?.length
     ? d.top_produtos.map(t=>`<div class="top"><div>${textoHtml(t.nome)} <span class="q">×${textoHtml(t.qtd)}</span></div><div>${brl(t.faturamento_centavos)}</div></div>`).join('')
     : '<div class="muted" style="padding:8px 0">Nenhuma venda no período.</div>';
-
-  $('atualizado').textContent = "Atualizado às "+new Date().toLocaleTimeString('pt-BR');
+  $('atualizado').textContent = 'Consulta às '+horaProducao.format(new Date())+' · Horário de Brasília';
+  resumoAtual = {lojas:d.lojas,valor:d.rede.faturamento_centavos,periodo:intervaloFinanceiro(p),hoje:diaBrasilia()};
+  $('dashAvisos').classList.add('hidden');
+  $('dashHoje').classList.add('hidden');
+  if(donoFinanceiro) return completarResumo(resumoAtual);
 }
-
+function resumoLucro(r){
+  const f = r.financeiro?.rede;
+  const confere = f && f.bruto!==null && f.desconto!==null && f.bruto-f.desconto===r.valor;
+  const lucro = confere ? f.lucroLiquido : null;
+  $('rotuloLucro').textContent = lucro<0?'Prejuízo estimado':'Lucro estimado';
+  $('dashDespesas').textContent = confere ? moedaFin(f.despesasTotal) : '—';
+  $('dashLucro').textContent = confere ? lucro===null?'Faltam custos':brl(lucro) : '—';
+  $('dashLucro').className = lucro===null?'pendente':lucro<0?'negativo':lucro>0?'positivo':'';
+  $('dashMotivo').textContent = !r.periodo ? 'O lucro usa dias inteiros. Escolha até 93 dias sem datas futuras ou abra o mês atual.'
+    : !f ? 'Não foi possível consultar o lucro. Abra o financeiro para conferir.'
+    : !confere ? 'As vendas e o financeiro têm totais diferentes. Atualize antes de comparar.'
+    : lucro===null ? 'Há produtos sem custo registrado. Veja quais são no resultado.'
+    : lucro<0 ? 'Os custos, perdas e despesas superaram as vendas. Confira os lançamentos.'
+    : 'Do valor vendido, descontamos custos, perdas e despesas registradas, incluindo impostos.';
+}
+function avisosResumo(r){
+  const acoes = [];
+  const incluir = (acao,titulo,ajuda,loja='',produto='') => acoes.push({acao,titulo,ajuda,loja,produto});
+  const cf = r.contagem;
+  $('dashParcial').textContent = !cf || !cf.lojas.length || cf.lojas.some(l=>l.sincronizacao!=='EM_DIA')
+    ? 'Os valores podem mudar. Confira os caixas.' : '';
+  if(cf){
+    const problemas = cf.lojas.filter(l=>l.sincronizacao!=='EM_DIA');
+    if(problemas.length) incluir('caixas','As vendas podem estar incompletas',
+      problemas.map(l=>l.nome+' '+({SEM_SINAL:'sem sinal',SEM_MONITORAMENTO:'sem monitoramento',PENDENTE:'com envio a conferir'})[l.sincronizacao]).join(' · ')+'. Ver caixas.');
+    const diferencas = cf.linhas.filter(l=>!l.desatualizada && l.sobra!==null && l.esperado!==null && l.diferenca);
+    const recontar = cf.linhas.filter(l=>l.desatualizada);
+    for(const l of [...diferencas,...recontar]){
+      const loja = cf.lojas.find(s=>s.id===l.lojaId);
+      const unidade = l.unidade==='UN' ? (Math.abs(l.diferenca)===1?'unidade':'unidades') : l.unidade;
+      const texto = l.desatualizada?'Houve movimento depois da contagem. Conte de novo.':
+        'Você contou '+fmtQtd(Math.abs(l.diferenca))+' '+unidade+(l.diferenca<0?' a menos.':' a mais.')+' Confira as vendas e conte de novo.';
+      incluir('contar',loja.nome+' · '+l.produto,texto,l.lojaId,l.produtoId);
+    }
+  }else if(r.contagem===null){
+    incluir('caixas','Falta conferir os caixas','Não foi possível consultar a produção e as contagens de hoje. Veja se os caixas enviaram as vendas.');
+  }
+  if(r.financeiro?.rede.lucroLiquido===null && r.financeiro.pendencias.length)
+    incluir('custos','Veja quais custos faltam','Confira os produtos que impedem o cálculo do lucro neste período.');
+  for(const [i,l] of r.lojas.entries()){
+    const total = (l.estoque_acabou||0)+(l.estoque_baixo||0);
+    if(total>0 && lojasList[i].storeId) incluir('repor',l.nome+' · '+(total===1?'1 produto':total+' produtos')+' para repor',
+      'Veja o que acabou ou chegou ao mínimo no estoque atual.',i);
+  }
+  r.acoes = acoes;
+  const botoes = acoes.map((a,i)=>`
+    <button class="atalho" data-acao="${i}">
+      <span>${textoHtml(a.titulo)}<span class="apoio">${textoHtml(a.ajuda)}</span></span>
+      <span class="seta" aria-hidden="true">›</span>
+    </button>`);
+  $('dashAcoes').innerHTML = botoes.slice(0,3).join('') + (acoes.length>3 ?
+    `<details><summary class="ir">Ver mais avisos (${acoes.length-3})</summary>${botoes.slice(3).join('')}</details>` : '');
+  $('dashAvisos').classList.toggle('hidden',!acoes.length);
+}
+function resumoForno(r){
+  $('dashHoje').classList.remove('hidden');
+  $('dashDia').textContent = dataFin(r.hoje);
+  if(!r.contagem){
+    $('dashForno').textContent = 'Não foi possível ler as contagens. Tente atualizar.';
+    return;
+  }
+  // Unidades e pesos não se somam. Contar a expedição uma vez, na origem.
+  const grupos = new Map();
+  const colunas = {produzido:'Feito',expedido:'Enviado',vendido:'Vendido',desperdicio:'Descartado'};
+  for(const l of r.contagem.linhas){
+    if(!Object.keys(colunas).some(k=>l[k]) && !l.enviado && l.sobra===null) continue;
+    if(!grupos.has(l.unidade)) grupos.set(l.unidade,{itens:0,contados:0,sobra:0});
+    const total = grupos.get(l.unidade);
+    for(const k of Object.keys(colunas)) total[k]=(total[k]||0)+Math.round(l[k]*1000);
+    total.itens++;
+    if(l.sobra!==null && !l.desatualizada){
+      total.contados++;
+      total.sobra+=Math.round(l.sobra*1000);
+    }
+  }
+  $('dashForno').innerHTML = [...grupos].map(([unidade,total])=>`
+    <div class="forno-linha">Produtos próprios · ${textoHtml(unidade==='UN'?'unidades':unidade)}
+      <dl>${Object.entries(colunas).map(([k,nome])=>`<div><dt>${nome}</dt><dd>${fmtQtd(total[k]/1000)}</dd></div>`).join('')}</dl>
+      <p class="apoio">${total.contados?'Sobra contada · '+fmtQtd(total.sobra/1000)+' '+textoHtml(unidade)+
+        (total.contados<total.itens?' (contagem parcial)':''):'Aguardando a contagem das sobras.'}</p>
+    </div>`).join('') || '<p class="apoio">Sem movimentos de produtos próprios registrados hoje.</p>';
+}
+async function completarResumo(r){
+  const atual = ()=>r===resumoAtual && !!donoFinanceiro;
+  $('abrirFinanceiro').classList.remove('hidden');
+  $('dashParcial').textContent = 'Conferindo o envio das vendas…';
+  $('rotuloLucro').textContent = 'Lucro estimado';
+  $('dashLucro').textContent = $('dashDespesas').textContent = '—';
+  $('dashMotivo').textContent = 'Consultando custos e despesas…';
+  $('dashAvisos').classList.remove('hidden');
+  $('dashAcoes').textContent = 'Consultando as contagens de hoje…';
+  // Consultas de leitura independentes, sem substituir filtros ou rascunhos das outras telas.
+  async function lerResultado(){
+    const d = r.periodo && await rpcPr('get_financeiro',r.periodo);
+    if(!atual() || acessoRevogadoPr(d?.error)) return;
+    r.financeiro = d && !d.error && financeiroValido(d,r.periodo) ? d : null;
+    resumoLucro(r);
+    if(r.contagem!==undefined) avisosResumo(r);
+  }
+  async function lerContagem(){
+    const d = await rpcPr('get_conferencia_lojas',{p_dia:r.hoje});
+    if(!atual() || acessoRevogadoPr(d.error)) return;
+    r.contagem = !d.error && conferenciaValida(d,r.hoje,donoFinanceiro) && d.hoje===r.hoje ? d : null;
+    resumoForno(r);
+    avisosResumo(r);
+  }
+  await Promise.all([lerResultado(),lerContagem()]);
+}
 async function carregar(){
-  const sessao = creds;
+  const id = ++leituraDash;
+  resumoAtual = null;
+  $('dashResumo').classList.add('hidden');
   $('dashErr').classList.add('hidden');
+  $('dashFaixa').textContent = '';
+  $('dashLeitura').textContent = 'Consultando as vendas…';
   try{
-    const d = await buscar();
-    if(sessao===creds) renderDash(d);
+    const p = calcPeriodo(dashPeriodo);
+    const d = await buscar(p);
+    if(id===leituraDash) await renderDash(d,p);
   }catch(e){
-    if(sessao!==creds) return;
-    $('dashErr').textContent=e.message; $('dashErr').classList.remove('hidden');
+    if(id!==leituraDash || acessoRevogadoPr(e.codigo)) return;
+    $('dashLeitura').textContent = '';
+    $('dashErr').textContent=e.message;
+    $('dashErr').classList.remove('hidden');
   }
 }
 
@@ -1214,7 +1425,7 @@ function botaoPr(id, selecionado){
   $(id).classList.toggle('on',selecionado);
   $(id).setAttribute('aria-pressed',String(selecionado));
 }
-function secaoPr(secao){
+function secaoPr(secao,atualizar=true){
   if(['Equipe','Conferencia','Custos'].includes(secao) && (somenteProducao || producao?.perfil!=='DONO')) return;
   const anterior = secaoProducao;
   secaoProducao = secao;
@@ -1224,7 +1435,7 @@ function secaoPr(secao){
   }
   if(secao!=='Equipe') $('prSenha').value = '';
   // Uma perda na unidade de produção muda o saldo disponível para a expedição.
-  if(producao && ['Conferencia','Custos'].some(s=>s===secao || s===anterior)) return executarPr();
+  if(atualizar && producao && ['Conferencia','Custos'].some(s=>s===secao || s===anterior)) return executarPr();
 }
 function limparProducao(){
   producao = null;
@@ -1525,11 +1736,11 @@ function limparConferencia(){
   $('cfHistCard').open = false;
   avisoPr('cfStatus');
 }
-function conferenciaValida(d,dia){
+function conferenciaValida(d,dia,acesso=producao){
   const texto = x=>typeof x==='string' && !!x;
   const opcional = x=>x===null || Number.isFinite(x);
-  if(d.perfil!=='DONO' || !texto(d.usuarioId) || d.usuarioId!==producao.usuarioId ||
-     !texto(d.redeId) || d.redeId!==producao.redeId || d.dia!==dia || !/^\d{4}-\d\d-\d\d$/.test(d.hoje) ||
+  if(d.perfil!=='DONO' || !texto(d.usuarioId) || d.usuarioId!==acesso.usuarioId ||
+     !texto(d.redeId) || d.redeId!==acesso.redeId || d.dia!==dia || !/^\d{4}-\d\d-\d\d$/.test(d.hoje) ||
      !Array.isArray(d.lojas) || !Array.isArray(d.linhas) || !Array.isArray(d.registros)) return false;
   const lojas = new Map();
   for(const l of d.lojas){
@@ -1682,7 +1893,10 @@ function renderConferencia(){
   if(hoje && l?.ativo){
     $('cfTitulo').textContent = l.produto+' · '+lojas.get(loja).nome;
     $('cfResumoProduto').textContent = `Enviado ${quantiaPr(l.enviado,l.unidade)} · Vendido ${quantiaPr(l.vendido,l.unidade)} · Desperdício ${quantiaPr(l.desperdicio,l.unidade)}`;
-    $('cfAvisoCaixa').textContent = avisosCaixa[lojas.get(loja).sincronizacao];
+    const contagem = l.desatualizada ? 'Houve movimento depois da contagem. Conte de novo.' :
+      l.sobra!==null && l.esperado!==null ? 'Você contou '+quantiaPr(l.sobra,l.unidade)+'. O esperado era '+quantiaPr(l.esperado,l.unidade)+'. '+
+        (l.diferenca?'Confira se todas as vendas chegaram e conte de novo.':'A contagem confere.') : '';
+    $('cfAvisoCaixa').textContent = [avisosCaixa[lojas.get(loja).sincronizacao],contagem].filter(Boolean).join(' ');
     $('cfRotulo').textContent = 'Quantidade ('+l.unidade+')';
     $('cfQtd').inputMode = l.unidade==='KG' ? 'decimal' : 'numeric';
     previaCf();
@@ -2150,7 +2364,7 @@ function resultadosCt(){
       <div><span>Custo das perdas</span><strong>${valorCt(total.perda)}</strong></div>
       <div><span>Custo da produção</span><strong>${valorCt(total.produzido)}</strong></div>
     </div>
-    <p class="muted">Lucro bruto = receita após descontos − custo do vendido − custo das perdas. A produção aparece à parte.</p>
+    <p class="muted">Aqui entram só os produtos da padaria. Descontamos o custo do que vendeu e do que foi descartado. Para ver o lucro depois das despesas, abra Financeiro.</p>
     ${falta ? '<p class="ct-info cf-alerta">Há movimentos sem ficha. Os totais afetados ficam indisponíveis (—). Abra os detalhes para conferir as quantidades.</p>' : ''}
   </div>` : '<div class="card muted">Nenhuma movimentação neste período e filtro.</div>';
   botaoPr('ctPorLoja',porLojaCt);
@@ -2234,12 +2448,12 @@ function limparFinanceiro(){
   avisoPr('finStatus');
   visaoFin(false);
 }
-function financeiroValido(d){
+function financeiroValido(d,periodo=periodoFin){
   const id = x=>typeof x==='string' && !!x;
   const centavos = x=>x===null || Number.isSafeInteger(x);
   if(d.perfil!=='DONO' || d.usuarioId!==donoFinanceiro.usuarioId || d.redeId!==donoFinanceiro.redeId ||
      ![d.inicio,d.fim,d.hoje].every(diaFinValido) || d.inicio>d.fim || d.fim>d.hoje ||
-     (periodoFin.p_inicio && (d.inicio!==periodoFin.p_inicio || d.fim!==periodoFin.p_fim)) ||
+     (periodo.p_inicio && (d.inicio!==periodo.p_inicio || d.fim!==periodo.p_fim)) ||
      !Array.isArray(d.lojas) || !d.lojas.every(l=>id(l?.id) && id(l.nome) && typeof l.ativa==='boolean') ||
      !Array.isArray(d.categorias) || !d.categorias.every(c=>id(c?.id) && id(c.nome) && Object.hasOwn(gruposFin,c.grupo))) return false;
   const categorias = new Set(d.categorias.map(c=>c.id));
@@ -2263,13 +2477,15 @@ function linhaFin(rotulo,valor,tipo=''){
   return `<div class="fin-linha ${tipo}"><span>${textoHtml(rotulo)}</span><span>${moedaFin(n)}</span></div>`;
 }
 function renderDreFin(r){
-  $('finTitulo').textContent = r.lojaId ? r.loja : 'Rede consolidada';
+  $('finTitulo').textContent = r.lojaId ? r.loja : 'Toda a rede';
+  $('finRotulo').textContent = r.lucroLiquido<0?'Prejuízo estimado':'Lucro líquido estimado';
   $('finLucro').textContent = moedaFin(r.lucroLiquido);
   $('finLucro').className = r.lucroLiquido===null ? '' : r.lucroLiquido<0 ? 'negativo' : 'positivo';
-  $('finMargem').textContent = margemFin(r);
-  $('finTotais').innerHTML = linhaFin('Receita líquida',r.receitaLiquida)+linhaFin('Despesas lançadas',r.despesasTotal);
-  $('finRateio').textContent = r.lojaId ? 'Despesas centrais ficam apenas no consolidado. Não há rateio entre lojas.' :
-    'Despesas centrais incluídas · '+moedaFin(r.despesasRede)+'. Sem rateio entre lojas.';
+  $('finMargem').textContent = r.margem===null || r.lucroLiquido===null || r.receitaLiquida<=0 ? margemFin(r) :
+    margemFin(r)+'. A cada R$ 100 após descontos e impostos, '+(r.margem<0?'faltaram ':'sobraram ')+brl(Math.round(Math.abs(r.margem)*100))+'.';
+  $('finTotais').innerHTML = linhaFin('Vendas após descontos e impostos',r.receitaLiquida)+linhaFin('Despesas com impostos incluídos',r.despesasTotal);
+  $('finRateio').textContent = r.lojaId ? 'Os gastos gerais da rede ficam fora do resultado desta loja.' :
+    'Inclui '+moedaFin(r.despesasRede)+' de gastos gerais da rede.';
   $('finDemonstrativo').innerHTML = [
     ['Vendas brutas aprovadas',r.bruto],['Descontos',r.desconto,'deduzir'],['Tributos sobre vendas',r.tributos,'deduzir'],
     ['Receita líquida',r.receitaLiquida,'total'],['Custo dos produtos próprios vendidos',r.custoProducao,'deduzir'],
@@ -2336,9 +2552,9 @@ function renderFinanceiro(d){
   botaoPr('finSete',!mes && d.fim===d.hoje && Date.parse(d.fim)-Date.parse(d.inicio)===6*86400000);
   botaoPr('finMes',mes);
   const loja = $('finLoja').value, destino = $('finDestino').value, categoria = $('finCategoria').value;
-  $('finLoja').innerHTML = opcoesPr(d.porLoja.map(r=>({id:r.lojaId,nome:r.loja})),l=>l.nome,'Rede consolidada');
+  $('finLoja').innerHTML = opcoesPr(d.porLoja.map(r=>({id:r.lojaId,nome:r.loja})),l=>l.nome,'Toda a rede');
   $('finLoja').value = d.porLoja.some(r=>r.lojaId===loja) ? loja : '';
-  const destinos = [{id:'rede',nome:'Rede · despesa central'},...d.lojas.filter(l=>l.ativa).map(l=>({id:'loja:'+l.id,nome:l.nome}))];
+  const destinos = [{id:'rede',nome:'Gasto geral da rede'},...d.lojas.filter(l=>l.ativa).map(l=>({id:'loja:'+l.id,nome:l.nome}))];
   $('finDestino').innerHTML = opcoesPr(destinos,l=>l.nome,'Escolha a loja ou a rede');
   $('finDestino').value = destinos.some(l=>l.id===destino) ? destino : '';
   $('finCategoria').innerHTML = opcoesPr(d.categorias,c=>c.nome+' · '+gruposFin[c.grupo],'Selecione a categoria');
@@ -2487,7 +2703,24 @@ function aplicarPeriodoFin(inicio,fim){
   $('finDatas').open = false;
   return executarFinanceiro();
 }
-$('abrirFinanceiro').onclick = ()=>{ window.scrollTo?.(0,0); return abrirAba('financeiro'); };
+async function verLucroDaRede(pendencias=false){
+  if(!donoFinanceiro) return;
+  const sessao = creds;
+  if(!tentativaFin && !$('finRepetir').disabled){
+    periodoFin = resumoAtual?.periodo || {p_inicio:null,p_fim:null};
+    $('finLoja').value = '';
+    visaoFin(false);
+    $('finDatas').open = false;
+    $('finPainel').classList.add('hidden');
+  }
+  await abrirAba('financeiro');
+  if(sessao===creds && pendencias && !$('finPainel').classList.contains('hidden') &&
+     !$('finPendencias').classList.contains('hidden') && $('tab-financeiro').classList.contains('on')){
+    $('finPendentesTitulo').parentElement.open = true;
+    $('finPendentesTitulo').focus();
+  }
+}
+$('abrirFinanceiro').onclick = ()=>verLucroDaRede();
 $('finVoltar').onclick = ()=>abrirAba('dashboard');
 $('finAtualizar').onclick = ()=>executarFinanceiro();
 $('finAbaDre').onclick = ()=>visaoFin(false);
@@ -2819,6 +3052,7 @@ async function salvarNovoProduto(){
 }
 
 // ---- Login ----
+const atalhosDono = ['abaFinanceiro','abaEstoque','abaGestao','irPao'];
 $('entrarBtn').onclick = async ()=>{
   if($('entrarBtn').disabled || !$('dash').classList.contains('hidden')) return;
   const sessao = creds = { email:$('email').value.trim(), senha:$('senha').value };
@@ -2836,14 +3070,19 @@ $('entrarBtn').onclick = async ()=>{
     if(rede){
       if(!rede.rede) throw new Error('Não foi possível carregar o painel.');
       renderDash(rede);
-      abrirAba('dashboard');
+      abrirAba('dashboard',false);
       // O painel da rede também aceita gerentes. Confira o perfil de produção separadamente.
       consultarProducao(diaBrasilia()).then(d=>{
         if(sessao!==creds) return;
         if(d.perfil==='DONO' || d.error==='origin_not_found') $('abaProducao').classList.remove('hidden');
         if(!d.error && d.perfil==='DONO' && typeof d.usuarioId==='string' && d.usuarioId && typeof d.redeId==='string' && d.redeId){
           donoFinanceiro = {usuarioId:d.usuarioId,redeId:d.redeId};
-          $('abrirFinanceiro').classList.remove('hidden');
+          for(const id of atalhosDono) $(id).classList.remove('hidden');
+          renderProducao(d);
+          if(resumoAtual) completarResumo(resumoAtual);
+        }else if(d.error && d.error!=='forbidden'){
+          $('dashLeitura').textContent='Não consegui confirmar o acesso às demais áreas. Saia e entre de novo para tentar.';
+
         }
       });
     }else{
@@ -2877,7 +3116,14 @@ $('sairBtn').onclick = ()=>{
   limparProducao();
   limparFinanceiro();
   $('abasRede').classList.remove('hidden');
-  abrirAba('dashboard');
+  abrirAba('dashboard',false);
+  ++leituraDash;
+  resumoAtual = null;
+  for(const id of atalhosDono) $(id).classList.add('hidden');
+  for(const id of ['dashAcoes','dashForno']) $(id).innerHTML = '';
+  for(const id of ['dashFaixa','dashDespesas','dashLucro','dashMotivo','dashDia','dashLeitura','dashParcial']) $(id).textContent = '';
+  for(const id of ['dashAvisos','dashHoje']) $(id).classList.add('hidden');
+  filtrarEstoque('TODOS');
   leituraCaixas?.abort();
   leituraCaixas = null;
   $('caixasReload').disabled = false;
@@ -2949,7 +3195,7 @@ async function carregarVendas(){
   window._vendas = [];
   const p=calcPeriodo(vendaPeriodo);
   $('vendaErr').classList.add('hidden');
-  if(!p){ $('vendaErr').textContent="Selecione as datas De e Até."; $('vendaErr').classList.remove('hidden'); return; }
+  if(!p){ $('vendaLista').innerHTML = $('vendaResumo').innerHTML = ''; $('vendaErr').textContent="Confira as datas de início e fim."; $('vendaErr').classList.remove('hidden'); return; }
 
   $('vendaLista').innerHTML='<span class="spinner"></span><span class="muted">Carregando...</span>';
   $('vendaResumo').innerHTML='';
@@ -3057,7 +3303,7 @@ function wirePeriods(periodsId, customId, state, onApply){
       const d=b.dataset.d;
       if(d==='custom'){
         $(customId).classList.remove('hidden');
-        state.dias='custom';
+        // Não altere o período em uso até aplicar as datas.
         return; // espera o usuário clicar Aplicar
       }
       $(customId).classList.add('hidden');
@@ -3070,10 +3316,7 @@ function wirePeriods(periodsId, customId, state, onApply){
 // ================= CONFERÊNCIA DE PÃO =================
 
 function paoDiaSelecionado(){
-  if(!$('paoDia').value){
-    const h=new Date();
-    $('paoDia').value = h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');
-  }
+  if(!$('paoDia').value) $('paoDia').value = diaBrasilia();
   return $('paoDia').value;
 }
 
@@ -3129,7 +3372,7 @@ async function carregarPao(){
       <div class="vr-fat">${brl(receitaDia)}</div>
     </div>
     <div style="text-align:right">
-      <div class="vr-l">Abaixo do esperado</div>
+      <div class="vr-l">Diferença entre saldos</div>
       <div class="vr-fat" style="color:${abaixo.length?'var(--red-soft)':'var(--muted)'}">
         ${comBase.length ? fmtQtd(diferencaUn)+' un' : 'Sem base'}
       </div>
@@ -3187,43 +3430,60 @@ function etiquetaSituacao(p){
   }
 }
 
-// Badge de estoque da loja no dashboard.
-//
-// O alerta conta SÓ o que pede ação: produto que acabou (já foi lançado alguma vez e
-// hoje está zerado) e produto abaixo do mínimo. Produto que nunca teve contagem inicial
-// fica de fora — ele aparece como "sem contagem", em cinza, ao lado do total.
-// Antes tudo isso ia junto e o badge dizia "111 em falta" de 115 produtos, um alerta que
-// nunca ficava limpo e que por isso ninguém olhava mais.
-function badgeEstoque(l){
-  const acabou = l.estoque_acabou || 0;
-  const baixo  = l.estoque_baixo  || 0;
-  const partes = [];
-  if(acabou) partes.push(`${textoHtml(acabou)} acabou`);
-  if(baixo)  partes.push(`${textoHtml(baixo)} no mínimo`);
-  return partes.length ? `<span class="badge alerta">${partes.join(' · ')}</span>` : '';
-}
-
 // Quantidades podem ser fracionadas (peso), mas pão é unidade — mostra inteiro quando for.
 function fmtQtd(n){
   const v = Number(n)||0;
   return Number.isInteger(v) ? String(v) : v.toFixed(3).replace(/\.?0+$/,'').replace('.',',');
 }
 
-// ---- Tabs ----
-function abrirAba(nome,atualizar=true){
-  if(somenteProducao && nome!=='producao') return;
-  if(nome==='producao' && !somenteProducao && $('abaProducao').classList.contains('hidden')) return;
-  if(nome==='financeiro' && !donoFinanceiro) return;
-  const principal = nome==='financeiro' ? 'dashboard' : nome;
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===principal));
+// ---- Navegação da rede ----
+// Conferência e equipe compartilham o formulário de produção e suas validações.
+// A seção visível pertence a Lojas ou Gestão, inclusive na barra inferior.
+function mostrarAba(nome,secao){
+  const lojas = nome==='vendas' || nome==='pao' || secao==='Conferencia';
+  const gestao = nome==='caixas' || secao==='Equipe';
+  const principal = lojas ? 'vendas' : gestao ? 'caixas' : nome;
+  document.querySelectorAll('.tab-btn').forEach(b=>{
+    const ativa = b.dataset.tab===principal;
+    b.classList.toggle('on',ativa);
+    b.setAttribute('aria-current',ativa?'page':'false');
+  });
   document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('on'));
   $('tab-'+nome).classList.add('on');
-  if(nome!=='producao') $('prSenha').value = '';
+  $('menuLojas').classList.toggle('hidden',!lojas);
+  $('menuGestao').classList.toggle('hidden',!gestao);
+  $('menuForno').classList.toggle('hidden',lojas || gestao);
+  botaoPr('irVendas',nome==='vendas');
+  botaoPr('irPao',nome==='pao');
+  botaoPr('irCaixas',nome==='caixas');
+  botaoPr('prAbaConferencia',secao==='Conferencia');
+  botaoPr('prAbaEquipe',secao==='Equipe');
+  $('prTitulo').textContent = lojas?'Conferência por loja':gestao?'Equipe':'Produção';
+  $('prOrigem').classList.toggle('hidden',lojas || gestao);
+  if(secao!=='Equipe') $('prSenha').value = '';
+  if(!$('dash').classList.contains('hidden')) $('conteudoRede').focus({preventScroll:true});
+  window.scrollTo?.(0,0);
+}
+function abrirAba(nome,atualizar=true,secao){
+  if(somenteProducao && nome!=='producao') return;
+  if(nome==='producao' && !somenteProducao && $('abaProducao').classList.contains('hidden')) return;
+  if(!donoFinanceiro && !['dashboard','vendas','producao'].includes(nome)) return;
+  if(nome==='producao'){
+    if(secao && !donoFinanceiro) return;
+    if($('prPainel').disabled) return;
+    if(!secao) secao = ['Equipe','Conferencia'].includes(secaoProducao) ? 'Lancar' : secaoProducao;
+    secaoPr(secao,false);
+  }
+  mostrarAba(nome,secao);
   if(!atualizar) return;
+  if(nome==='dashboard') return carregar();
   if(nome==='financeiro') return executarFinanceiro();
   if(nome==='producao') return executarPr();
   if(nome==='caixas') return carregarCaixas();
-  if(nome==='estoque' && lojasList.length) preencherSeletorLojas();
+  if(nome==='estoque'){
+    preencherSeletorLojas();
+    return carregarEstoque();
+  }
   if(nome==='vendas'){
     preencherSeletorLojas('vendaLoja');
     return carregarVendas();
@@ -3233,7 +3493,74 @@ function abrirAba(nome,atualizar=true){
     return carregarPao();
   }
 }
-document.querySelectorAll('.tab-btn').forEach(btn=>btn.onclick=()=>abrirAba(btn.dataset.tab));
+document.querySelectorAll('.tab-btn').forEach(btn=>btn.onclick=()=>{
+  if($('tab-dashboard').classList.contains('on')){
+    if(btn.dataset.tab==='vendas') return verVendasDaLoja();
+    if(btn.dataset.tab==='financeiro') return verLucroDaRede();
+  }
+  return abrirAba(btn.dataset.tab);
+});
+$('irCaixas').onclick = ()=>abrirAba('caixas');
+function lojaEmConsulta(){
+  if($('tab-pao').classList.contains('on')) return $('paoLoja').value;
+  if($('tab-producao').classList.contains('on') && secaoProducao==='Conferencia') return $('cfLoja').value;
+  return $('vendaLoja').value;
+}
+function trocarConsulta(nome,seletor){
+  const loja = lojaEmConsulta();
+  preencherSeletorLojas(seletor);
+  $(seletor).value = loja;
+  return abrirAba(nome);
+}
+$('irVendas').onclick = ()=>trocarConsulta('vendas','vendaLoja');
+$('irPao').onclick = ()=>trocarConsulta('pao','paoLoja');
+$('prAbaEquipe').onclick = ()=>{
+  if(!donoFinanceiro || $('prPainel').disabled) return;
+  const carregada = $('tab-producao').classList.contains('on') && secaoProducao==='Lancar';
+  return abrirAba('producao',!carregada,'Equipe');
+};
+$('prAbaConferencia').onclick = ()=>abrirContagem(lojaEmConsulta());
+$('dashContar').onclick = ()=>abrirContagem('', '',true);
+async function abrirContagem(loja='',produto='',hoje=false){
+  if(!donoFinanceiro || $('prPainel').disabled) return;
+  const sessao = creds;
+  if(!hoje && $('tab-producao').classList.contains('on') && secaoProducao==='Conferencia') return;
+  if(hoje) $('cfDia').value = diaBrasilia();
+  await abrirAba('producao',true,'Conferencia');
+  if(sessao!==creds || !conferencia || secaoProducao!=='Conferencia' || !$('tab-producao').classList.contains('on')) return;
+  $('cfLoja').value = loja;
+  $('cfProduto').value = produto;
+  $('cfLoja').onchange();
+}
+function verVendasDaLoja(loja=''){
+  Object.assign(vendaPeriodo,dashPeriodo);
+  $('vendaDe').value = vendaPeriodo.de || '';
+  $('vendaAte').value = vendaPeriodo.ate || '';
+  $('vendaCustom').classList.toggle('hidden',vendaPeriodo.dias!=='custom');
+  document.querySelectorAll('#vendaPeriods button').forEach(b=>b.classList.toggle('on',b.dataset.d===String(vendaPeriodo.dias)));
+  preencherSeletorLojas('vendaLoja');
+  $('vendaLoja').value = loja;
+  return abrirAba('vendas');
+}
+$('dashVendas').onclick = ()=>verVendasDaLoja();
+$('lojas').onclick = e=>{
+  const loja = lojasList[e.target.closest('[data-vendas]')?.dataset.vendas];
+  if(loja?.storeId) return verVendasDaLoja(loja.storeId);
+};
+$('dashAtualizar').onclick = carregar;
+$('dashAcoes').onclick = e=>{
+  const a = resumoAtual?.acoes?.[e.target.closest('[data-acao]')?.dataset.acao];
+  if(!a || !donoFinanceiro) return;
+  if(a.acao==='caixas') return abrirAba('caixas');
+  if(a.acao==='contar') return abrirContagem(a.loja,a.produto,true);
+  if(a.acao==='custos') return verLucroDaRede(true);
+  if(a.acao==='repor'){
+    $('estqBusca').value = '';
+    $('estqLoja').value = lojasList[a.loja].storeId;
+    filtrarEstoque('REPOR');
+    return abrirAba('estoque');
+  }
+};
 
 // ---- Conferência de pão: controles ----
 $('paoLoja').onchange   = carregarPao;
@@ -3267,13 +3594,12 @@ $('estqLoja').onchange = carregarEstoque;
 $('estqReload').onclick = carregarEstoque;
 
 // ---- Filtros de estoque (Todos / Comerciais / Produção) ----
+function filtrarEstoque(filtro){
+  estqFiltro = filtro;
+  document.querySelectorAll('.estq-filters button').forEach(b=>b.classList.toggle('on',b.dataset.f===filtro));
+}
 document.querySelectorAll('.estq-filters button').forEach(b=>{
-  b.onclick = ()=>{
-    document.querySelectorAll('.estq-filters button').forEach(x=>x.classList.remove('on'));
-    b.classList.add('on');
-    estqFiltro = b.dataset.f;
-    renderEstoque();
-  };
+  b.onclick = ()=>{ filtrarEstoque(b.dataset.f); renderEstoque(); };
 });
 
 // ---- Busca de estoque ----

@@ -26,8 +26,10 @@ const abas = [...html.matchAll(/class="tab-btn[^"]*" data-tab="(\w+)"/g)].map(([
   return botao;
 });
 const context = vm.createContext({
+  // Ainda é 31/08 em Brasília, inclusive em celulares com outro fuso.
+  Date:class extends Date {constructor(...args){super(...(args.length?args:['2026-09-01T02:13:00Z']))}},
   document: { getElementById: el, querySelectorAll: seletor => seletor==='.tab-btn' ? abas :
-      seletor==='.tab-pane' ? [...abas.map(b=>el('tab-'+b.dataset.tab)),el('tab-financeiro')] : [],
+      seletor==='.tab-pane' ? [...html.matchAll(/id="(tab-\w+)" class="tab-pane/g)].map(([,id])=>el(id)) : [],
     addEventListener: (name,fn) => eventos[name] = fn,
     querySelector: () => ({ querySelector: () => input, dataset: {} }) },
   navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0, TextEncoder, crypto: require('node:crypto').webcrypto,
@@ -44,6 +46,36 @@ function stock() {
   el('estqLoja').value = 'A';
   el('estqCard').dataset.storeId = 'A';
   context.btn = button();
+}
+
+async function testarVisao(){
+  assert.deepEqual(abas.map(b=>b.dataset.tab),['dashboard','vendas','producao','financeiro','estoque','caixas']);
+  const p = run('calcPeriodo({dias:7})');
+  assert.equal(p.de,'2026-08-25T00:00:00');
+  assert.equal(p.ate,'2026-08-31T23:59:59.999999');
+  assert.equal(p.exclusivo,'2026-09-01T00:00:00');
+  assert.equal(run('calcPeriodo({dias:30}).de'),'2026-08-02T00:00:00');
+  assert.equal(run("intervaloFinanceiro(calcPeriodo({dias:'custom',de:'2026-08-01T08:00',ate:'2026-08-02T11:00'}))"),null);
+  assert.equal(run("calcPeriodo({dias:'custom',de:'2026-08-01T08:00',ate:'2026-07-02T11:00'})"),null);
+  const anterior = context.fetch;
+  const fila = [];
+  context.fetch = (url,req)=>new Promise(resolve=>fila.push({p:JSON.parse(req.body),resolve}));
+  const a = context.carregar(), b = context.carregar();
+  assert.equal(fila[0].p.p_to,p.exclusivo);
+  const responder = (i,valor)=>fila[i].resolve({ok:true,json:async()=>({
+    rede:{faturamento_centavos:valor,vendas_qtd:10,lojas_total:1},lojas:[]})});
+  responder(1,2050);
+  await b;
+  responder(0,1000);
+  await a;
+  assert.match(el('tFat').textContent,/20,50/);
+  const tardia = context.carregar();
+  el('sairBtn').onclick();
+  responder(2,3410);
+  await tardia;
+  assert.equal(el('tFat').textContent,'');
+  assert.equal(run('resumoAtual'),null);
+  context.fetch = anterior;
 }
 
 async function testarFinanceiro(){
@@ -77,6 +109,14 @@ async function testarFinanceiro(){
     return {ok:true,json:async()=>structuredClone(res)};
   };
   assert.ok(!el('abrirFinanceiro').classList.contains('hidden'));
+  const r = {periodo:{p_inicio:dados.hoje,p_fim:dados.hoje},valor:10500,financeiro:dados};
+  context.resumoLucro(r);
+  assert.equal(el('dashLucro').textContent,'Faltam custos');
+  context.resumoLucro({...r,financeiro:{rede:dre}});
+  assert.match(el('dashLucro').textContent,/65,00/);
+  context.resumoLucro({...r,valor:10499,financeiro:{rede:dre}});
+  assert.equal(el('dashLucro').textContent,'—');
+  assert.match(el('dashMotivo').textContent,/diferentes/);
   await el('abrirFinanceiro').onclick();
   assert.ok(el('tab-financeiro').classList.contains('on'));
   assert.equal(el('finLucro').textContent,'Pendente');
@@ -167,10 +207,14 @@ async function testarFinanceiro(){
   assert.ok(el('finPainel').classList.contains('hidden'));
   dados.redeId='r';
   await el('finAtualizar').onclick();
-  el('finVoltar').onclick();
+  await el('finVoltar').onclick();
   assert.ok(el('tab-dashboard').classList.contains('on'));
   assert.ok(!el('tab-financeiro').classList.contains('on'));
   await el('abrirFinanceiro').onclick();
+  assert.equal(el('finLoja').value,'');
+  assert.equal(consultas.at(-1).p_inicio,dados.hoje);
+  assert.equal(consultas.at(-1).p_fim,dados.hoje);
+  el('finAbaDespesas').onclick();
   let terminar;
   salvar=p=>new Promise(resolve=>{terminar=()=>resolve(sucesso(p))});
   el('finCategoria').value='ALUGUEL';
@@ -378,6 +422,18 @@ async function testarConferencia() {
   assert.ok(!el('prAbaConferencia').classList.contains('hidden'));
   await el('prAbaConferencia').onclick();
   assert.deepEqual(consultas,[hoje]);
+  assert.ok(!el('menuLojas').classList.contains('hidden'));
+  assert.ok(el('menuForno').classList.contains('hidden'));
+  const tela = {contagem:run('conferencia'),hoje,lojas:[{estoque_sem_lancamento:80}]};
+  context.avisosResumo(tela);
+  context.resumoForno(tela);
+  assert.match(el('dashAcoes').innerHTML,/sem sinal/);
+  assert.match(el('dashAcoes').innerHTML,/a menos/);
+  assert.match(el('dashAcoes').innerHTML,/a mais/);
+  assert.match(el('dashAcoes').innerHTML,/Conte de novo/);
+  assert.doesNotMatch(el('dashAcoes').innerHTML,/repor|<b>/);
+  assert.match(el('dashForno').innerHTML,/unidades/);
+  assert.match(el('dashForno').innerHTML,/KG/);
   const lista = el('cfLista').innerHTML;
   assert.match(lista,/Totais · UN/);
   assert.match(lista,/Falta · 2/);
@@ -526,6 +582,11 @@ async function testarProducao() {
   }
   await entrar('gerente');
   assert.ok(el('abaProducao').classList.contains('hidden'));
+  for(const id of ['abaEstoque','abaFinanceiro','abaGestao','irPao','prAbaConferencia','prAbaEquipe'])
+    assert.ok(el(id).classList.contains('hidden'),id);
+  const antes = log.length;
+  for(const nome of ['pao','caixas','estoque','financeiro']) await run("abrirAba('"+nome+"')");
+  assert.equal(log.length,antes);
   assert.ok(el('abrirFinanceiro').classList.contains('hidden'));
   await el('abrirFinanceiro').onclick();
   assert.ok(!el('tab-financeiro').classList.contains('on'));
@@ -534,6 +595,8 @@ async function testarProducao() {
   el('sairBtn').onclick();
   await entrar('dono');
   assert.ok(!el('abaProducao').classList.contains('hidden'));
+  for(const id of ['abaEstoque','abaFinanceiro','abaGestao','irPao','prAbaConferencia','prAbaEquipe'])
+    assert.ok(!el(id).classList.contains('hidden'),id);
   await run("abrirAba('producao')");
   assert.ok(!el('prAbaEquipe').classList.contains('hidden'));
   assert.match(el('prLoja').innerHTML,/Central/);
@@ -575,6 +638,8 @@ async function testarProducao() {
   assert.notEqual(requests('registrar_producao').at(-1).p_operacao,primeira.p_operacao);
 
   el('prAbaEquipe').onclick();
+  assert.ok(!el('menuGestao').classList.contains('hidden'));
+  assert.ok(el('menuForno').classList.contains('hidden'));
   el('prFuncionario').value='c';
   await el('prIndicar').onclick();
   assert.equal(requests('gerir_equipe_producao').length,0);
@@ -906,6 +971,7 @@ async function main() {
   for (const id of ['vendaLista', 'vendaResumo', 'paoLista', 'paoResumo', 'vendaModalBody','caixasLista'])
     assert.equal(el(id).innerHTML, '', 'Logout descarta resposta antiga: ' + id);
 
+  await testarVisao();
   await testarProducao();
   const events = {};
   const sw = fs.readFileSync(path.join(root, 'docs/sw.js'), 'utf8');

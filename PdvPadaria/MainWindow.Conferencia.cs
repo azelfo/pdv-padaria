@@ -66,7 +66,8 @@ namespace PdvPadaria
         private void Conferencia_Loaded(object sender, RoutedEventArgs e)
         {
             if (!DonoAtivo) return;
-            if (ConferenciaDia.SelectedDate == null) ConferenciaDia.SelectedDate = HojeProducao;
+            if (_abrirLojaConferencia != null) ConferenciaHoje_Click(sender, e);
+            else if (ConferenciaDia.SelectedDate == null) ConferenciaDia.SelectedDate = HojeProducao;
             else _ = ConsultarConferencia();
         }
 
@@ -125,6 +126,14 @@ namespace PdvPadaria
                 Opcoes(ConferenciaLoja, "Todas as lojas", lojas.Select(l => ((string)l["id"]!, (string)l["nome"]!)));
                 Opcoes(ConferenciaProduto, "Todos os produtos", linhas.GroupBy(l => (string)l["produtoId"]!)
                     .Select(g => (g.Key, (string)g.First()["produto"]!)));
+                if (_abrirLojaConferencia != null)
+                {
+                    ConferenciaLoja.SelectedValue = _abrirLojaConferencia;
+                    if (ConferenciaLoja.SelectedIndex < 0) ConferenciaLoja.SelectedIndex = 0;
+                    ConferenciaProduto.SelectedIndex = 0;
+                    _abrirLojaConferencia = null;
+                    ConferenciaPagina.ScrollToTop();
+                }
                 ExibirConferencia();
                 ConferenciaDados.IsEnabled = true;
                 ConferenciaDados.Visibility = Visibility.Visible;

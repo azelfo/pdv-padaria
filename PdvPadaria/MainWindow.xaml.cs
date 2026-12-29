@@ -114,6 +114,8 @@ namespace PdvPadaria
             {
                 _donoEmail = loginEmail;
                 _donoPassword = loginPassword;
+                VisaoGeralTab.Visibility = LojasTab.Visibility = ProducaoRedeTab.Visibility =
+                    EstoqueRedeTab.Visibility = GestaoTab.Visibility = Visibility.Visible;
                 ProducaoEquipe.Visibility = Visibility.Visible;
                 ConferenciaTab.Visibility = Visibility.Visible;
                 CustosTab.Visibility = Visibility.Visible;
@@ -142,7 +144,7 @@ namespace PdvPadaria
             if (!_escopo.Sessao.EhDono)
             {
                 BtnRede.Visibility = Visibility.Collapsed;
-                RedeSubTabs.Items.Remove(ProducaoTab);
+                ProducaoSecoes.Items.Remove(ProducaoTab);
             }
 
             this.Deactivated += Window_Deactivated;
@@ -396,6 +398,7 @@ namespace PdvPadaria
             if (_escopo.Sessao.EhPadeiroMestre) return;
             if (sender is Button btn && btn.Tag is string indexStr && int.TryParse(indexStr, out int index))
             {
+                if (index == 5 && !DonoAtivo) return;
                 // Reseta estilos de todos os botões laterais
                 BtnPdv.Background = System.Windows.Media.Brushes.Transparent;
                 BtnPdv.Foreground = AppColors.TextMuted;
@@ -449,10 +452,6 @@ namespace PdvPadaria
                     await SetupAlertStoreSelector();
                     if (string.IsNullOrEmpty(_alertRemoteStoreId)) LoadLowStockAlerts();
                     else _ = LoadRemoteAlerts(_alertRemoteStoreId);
-                }
-                else if (index == 5)
-                {
-                    _ = LoadRede();
                 }
                 else if (index == 6)
                 {
@@ -4632,11 +4631,9 @@ namespace PdvPadaria
             }
         }
 
-        private void RedeRefresh_Click(object sender, RoutedEventArgs e)
-        {
-            _ = LoadRede();
-            _ = CarregarCaixasRede();
-        }
+        private void RedeRefresh_Click(object sender, RoutedEventArgs e) => _ = LoadRede();
+
+        private void RedeMonitorAtualizar_Click(object sender, RoutedEventArgs e) => _ = CarregarCaixasRede();
 
         private bool _lendoCaixas;
 
@@ -4743,341 +4740,13 @@ namespace PdvPadaria
             active.Foreground = System.Windows.Media.Brushes.Black;
         }
 
-        // Busca o painel consolidado das lojas na nuvem (mesma RPC do painel web).
-        private async Task LoadRede()
-        {
-            if (!_escopo.Sessao.EhDono || _escopo.Encerrado) return;
-            RedeStatus.Visibility = Visibility.Collapsed;
-            try
-            {
-                var (from, to) = GetRedePeriodo();
-                string baseUrl = EnvService.Get("SUPABASE_URL").TrimEnd('/');
-                string anon = EnvService.Get("SUPABASE_ANON_KEY");
-                if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(anon))
-                {
-                    ShowRedeError("Configuração da nuvem ausente no .env.");
-                    return;
-                }
-
-                var payload = new { p_email = _donoEmail, p_password = _donoPassword, p_from = from, p_to = to };
-                var content = new System.Net.Http.StringContent(
-                    Newtonsoft.Json.JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
-
-                using var req = new System.Net.Http.HttpRequestMessage(
-                    System.Net.Http.HttpMethod.Post, baseUrl + "/rest/v1/rpc/get_dashboard_rede");
-                req.Content = content;
-                req.Headers.Add("apikey", anon);
-                req.Headers.Add("Authorization", "Bearer " + anon);
-
-                var resp = await _redeHttp.SendAsync(req);
-                string body = await resp.Content.ReadAsStringAsync();
-                if (!resp.IsSuccessStatusCode)
-                {
-                    ShowRedeError($"Sem conexão com a nuvem ({(int)resp.StatusCode}).");
-                    return;
-                }
-
-                var j = Newtonsoft.Json.Linq.JObject.Parse(body);
-                if (j["error"] != null)
-                {
-                    string err = j["error"]!.ToString();
-                    ShowRedeError(err == "invalid_credentials"
-                        ? "Para ver o painel da rede, faça login ONLINE como dono (e-mail/senha da nuvem)."
-                        : err == "forbidden" ? "Seu usuário não tem acesso ao painel da rede." : err);
-                    return;
-                }
-
-                var rede = j["rede"];
-                long totalBilling = 0;
-                int approvedCount = 0;
-                int totalStores = 0;
-                if (rede != null)
-                {
-                    totalBilling = (long?)rede["faturamento_centavos"] ?? 0;
-                    approvedCount = (int?)rede["vendas_qtd"] ?? 0;
-                    totalStores = (int?)rede["lojas_total"] ?? 0;
-                }
-                RedeFat.Text = FormatBRL(totalBilling);
-                RedeVendas.Text = approvedCount.ToString();
-                RedeLojas.Text = totalStores.ToString();
-
-                var lojas = new List<RedeLojaView>();
-                if (j["lojas"] is Newtonsoft.Json.Linq.JArray lojasArr)
-                {
-                    foreach (var l in lojasArr)
-                    {
-                        int baixo = (int?)l["estoque_baixo"] ?? 0;
-                        int acabou = (int?)l["estoque_acabou"] ?? 0;
-                        int semContagem = (int?)l["estoque_sem_lancamento"] ?? 0;
-                        lojas.Add(new RedeLojaView
-                        {
-                            StoreId = l["storeId"]?.ToString() ?? string.Empty,
-                            Nome = l["nome"]?.ToString() ?? "Loja",
-                            Resumo = $"{(l["vendas_qtd"] ?? 0)} venda(s) · {(l["estoque_produtos"] ?? 0)} produtos" +
-                                (semContagem > 0 ? $" · {semContagem} sem contagem" : ""),
-                            FatString = FormatBRL((long?)l["faturamento_centavos"] ?? 0),
-                            AlertaText = $"{acabou} em falta · {baixo} no mínimo",
-                            TemAlerta = baixo + acabou > 0 ? Visibility.Visible : Visibility.Collapsed
-                        });
-                    }
-                }
-                RedeLojasList.ItemsSource = lojas;
-                _lojasCache = lojas;
-                BuildLojaTabs(lojas);
-
-                var tops = new List<RedeTopView>();
-                if (j["top_produtos"] is Newtonsoft.Json.Linq.JArray topsArr)
-                {
-                    foreach (var t in topsArr)
-                    {
-                        tops.Add(new RedeTopView
-                        {
-                            Nome = t["nome"]?.ToString() ?? "Desconhecido",
-                            QtdString = $"×{(t["qtd"] ?? 0)}",
-                            FatString = FormatBRL((long?)t["faturamento_centavos"] ?? 0)
-                        });
-                    }
-                }
-                RedeTopList.ItemsSource = tops;
-            }
-            catch (Exception ex)
-            {
-                ShowRedeError("Sem conexão com a nuvem.");
-                System.Diagnostics.Debug.WriteLine($"[LoadRede Error]: {ex.Message}");
-            }
-        }
-
-        private void ShowRedeError(string msg)
-        {
-            RedeStatus.Text = msg;
-            RedeStatus.Visibility = Visibility.Visible;
-            RedeLojasList.ItemsSource = null;
-            RedeTopList.ItemsSource = null;
-            RedeFat.Text = "—";
-            RedeVendas.Text = "—";
-            RedeLojas.Text = "—";
-        }
-
         private static string FormatBRL(long centavos)
-            => (centavos / 100.0).ToString("C2", new System.Globalization.CultureInfo("pt-BR"));
-
-        // ---- Detalhe por loja (abas dinâmicas no painel do dono) ----
-
-        private (string from, string to) GetRedePeriodo()
-        {
-            var now = DateTime.Now;
-            DateTime de = _redePeriodoDias == 0 ? now.Date : now.Date.AddDays(-_redePeriodoDias);
-            DateTime ate = now.Date.AddDays(1).AddSeconds(-1);
-            return (de.ToString("yyyy-MM-ddTHH:mm:ss"), ate.ToString("yyyy-MM-ddTHH:mm:ss"));
-        }
+            => (centavos / 100m).ToString("C2", CultureInfo.GetCultureInfo("pt-BR"));
 
         private static string FmtQtd(double q)
         {
             if (Math.Abs(q - Math.Round(q)) < 0.001) return ((long)Math.Round(q)).ToString();
-            return q.ToString("0.###", new System.Globalization.CultureInfo("pt-BR"));
-        }
-
-        // Reconstrói apenas as lojas, preservando as abas fixas e a seleção em edição.
-        private void BuildLojaTabs(List<RedeLojaView> lojas)
-        {
-            string? selecionada = (RedeSubTabs.SelectedItem as TabItem)?.Tag as string;
-
-            for (int i = RedeSubTabs.Items.Count - 1; i >= 0; i--)
-                if (RedeSubTabs.Items[i] is TabItem { Content: LojaDetalheVM }) RedeSubTabs.Items.RemoveAt(i);
-
-            var template = (DataTemplate)RedeSubTabs.FindResource("LojaDetalheTemplate");
-            foreach (var loja in lojas)
-            {
-                if (string.IsNullOrEmpty(loja.StoreId)) continue;
-                var vm = new LojaDetalheVM { StoreId = loja.StoreId, Nome = loja.Nome };
-                var ti = new TabItem
-                {
-                    Header = loja.Nome,
-                    Tag = loja.StoreId,
-                    Content = vm,
-                    ContentTemplate = template
-                };
-                RedeSubTabs.Items.Add(ti);
-                if (loja.StoreId == selecionada)
-                    RedeSubTabs.SelectedItem = ti; // dispara SelectionChanged -> carrega detalhe
-            }
-        }
-
-        private void RedeSubTabs_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            if (!ReferenceEquals(e.OriginalSource, RedeSubTabs)) return;
-            if (RedeSubTabs.SelectedItem is TabItem ti && ti.Content is LojaDetalheVM vm && !vm.Loaded)
-                _ = LoadLojaDetalhe(vm);
-        }
-
-        private async Task LoadLojaDetalhe(LojaDetalheVM vm)
-        {
-            vm.StatusVisible = Visibility.Collapsed;
-            try
-            {
-                var (from, to) = GetRedePeriodo();
-                string baseUrl = EnvService.Get("SUPABASE_URL").TrimEnd('/');
-                string anon = EnvService.Get("SUPABASE_ANON_KEY");
-                if (string.IsNullOrEmpty(baseUrl) || string.IsNullOrEmpty(anon))
-                {
-                    vm.ShowError("Configuração da nuvem ausente no .env.");
-                    return;
-                }
-
-                var payload = new
-                {
-                    p_email = _donoEmail,
-                    p_password = _donoPassword,
-                    p_store_id = vm.StoreId,
-                    p_from = from,
-                    p_to = to
-                };
-                var content = new System.Net.Http.StringContent(
-                    Newtonsoft.Json.JsonConvert.SerializeObject(payload), Encoding.UTF8, "application/json");
-
-                using var req = new System.Net.Http.HttpRequestMessage(
-                    System.Net.Http.HttpMethod.Post, baseUrl + "/rest/v1/rpc/get_loja_detalhe");
-                req.Content = content;
-                req.Headers.Add("apikey", anon);
-                req.Headers.Add("Authorization", "Bearer " + anon);
-
-                var resp = await _redeHttp.SendAsync(req);
-                string body = await resp.Content.ReadAsStringAsync();
-                if (!resp.IsSuccessStatusCode)
-                {
-                    vm.ShowError($"Sem conexão com a nuvem ({(int)resp.StatusCode}).");
-                    return;
-                }
-
-                var j = Newtonsoft.Json.Linq.JObject.Parse(body);
-                if (j["error"] != null)
-                {
-                    string err = j["error"]!.ToString();
-                    vm.ShowError(err == "invalid_credentials"
-                        ? "Faça login ONLINE como dono para ver o detalhe da loja."
-                        : err == "forbidden" ? "Seu usuário não tem acesso ao painel da rede." : err);
-                    return;
-                }
-
-                var resumo = j["resumo"]!;
-                vm.PeriodoText = _redePeriodoDias == 0 ? "Hoje" : $"Últimos {_redePeriodoDias} dias";
-                vm.FatString = FormatBRL((long)resumo["faturamento_centavos"]!);
-                vm.VendasString = resumo["vendas_qtd"]!.ToString();
-                long cancQtd = (long)resumo["cancelados_qtd"]!;
-                vm.CanceladosString = cancQtd == 0 ? "0"
-                    : $"{cancQtd} · {FormatBRL((long)resumo["cancelados_centavos"]!)}";
-                vm.EstoqueString = $"{resumo["estoque_produtos"]} / {resumo["estoque_baixo"]}";
-
-                var estoque = new List<EstoqueItemView>();
-                var estoqueBaixo = new List<EstoqueItemView>();
-                foreach (var p in (Newtonsoft.Json.Linq.JArray)j["estoque"]!)
-                {
-                    double q = (double)p["quantidade"]!;
-                    double m = (double)p["minimo"]!;
-                    bool baixo = (bool)p["baixo"]!;
-                    var item = new EstoqueItemView
-                    {
-                        Nome = p["nome"]!.ToString(),
-                        QtdMinString = $"{FmtQtd(q)} / mín {FmtQtd(m)}",
-                        TemAlerta = baixo ? Visibility.Visible : Visibility.Collapsed
-                    };
-                    estoque.Add(item);
-                    if (baixo) estoqueBaixo.Add(item);
-                }
-
-                var cancelamentos = new List<CancelItemView>();
-                foreach (var c in (Newtonsoft.Json.Linq.JArray)j["cancelamentos"]!)
-                {
-                    DateTime data = (DateTime)c["data"]!;
-                    cancelamentos.Add(new CancelItemView
-                    {
-                        DataString = data.ToString("dd/MM/yyyy HH:mm"),
-                        Detalhe = $"{c["metodo"]} · {c["usuario"]}",
-                        ValorString = "− " + FormatBRL((long)c["total_centavos"]!)
-                    });
-                }
-
-                vm.Estoque = estoque;
-                vm.EstoqueBaixo = estoqueBaixo;
-                vm.Cancelamentos = cancelamentos;
-                vm.TemAlerta = estoqueBaixo.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-                vm.SemCancelamentos = cancelamentos.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                vm.Loaded = true; // marca carregado só após sucesso
-            }
-            catch (Exception ex)
-            {
-                vm.ShowError("Sem conexão com a nuvem.");
-                System.Diagnostics.Debug.WriteLine($"[LoadLojaDetalhe Error]: {ex.Message}");
-            }
-        }
-
-        public class EstoqueItemView
-        {
-            public string Nome { get; set; } = string.Empty;
-            public string QtdMinString { get; set; } = string.Empty;
-            public Visibility TemAlerta { get; set; } = Visibility.Collapsed;
-        }
-
-        public class CancelItemView
-        {
-            public string DataString { get; set; } = string.Empty;
-            public string Detalhe { get; set; } = string.Empty;
-            public string ValorString { get; set; } = string.Empty;
-        }
-
-        public class LojaDetalheVM : System.ComponentModel.INotifyPropertyChanged
-        {
-            public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-            private void On([System.Runtime.CompilerServices.CallerMemberName] string? n = null)
-                => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
-
-            public string StoreId { get; set; } = string.Empty;
-            public bool Loaded { get; set; }
-
-            private string _nome = string.Empty;
-            public string Nome { get => _nome; set { _nome = value; On(); } }
-
-            private string _periodoText = "Carregando…";
-            public string PeriodoText { get => _periodoText; set { _periodoText = value; On(); } }
-
-            private string _statusText = string.Empty;
-            public string StatusText { get => _statusText; set { _statusText = value; On(); } }
-
-            private Visibility _statusVisible = Visibility.Collapsed;
-            public Visibility StatusVisible { get => _statusVisible; set { _statusVisible = value; On(); } }
-
-            private string _fat = "—";
-            public string FatString { get => _fat; set { _fat = value; On(); } }
-
-            private string _vendas = "—";
-            public string VendasString { get => _vendas; set { _vendas = value; On(); } }
-
-            private string _cancelados = "—";
-            public string CanceladosString { get => _cancelados; set { _cancelados = value; On(); } }
-
-            private string _estoque = "—";
-            public string EstoqueString { get => _estoque; set { _estoque = value; On(); } }
-
-            private Visibility _temAlerta = Visibility.Collapsed;
-            public Visibility TemAlerta { get => _temAlerta; set { _temAlerta = value; On(); } }
-
-            private Visibility _semCanc = Visibility.Collapsed;
-            public Visibility SemCancelamentos { get => _semCanc; set { _semCanc = value; On(); } }
-
-            private List<EstoqueItemView> _estoqueList = new();
-            public List<EstoqueItemView> Estoque { get => _estoqueList; set { _estoqueList = value; On(); } }
-
-            private List<EstoqueItemView> _baixoList = new();
-            public List<EstoqueItemView> EstoqueBaixo { get => _baixoList; set { _baixoList = value; On(); } }
-
-            private List<CancelItemView> _cancList = new();
-            public List<CancelItemView> Cancelamentos { get => _cancList; set { _cancList = value; On(); } }
-
-            public void ShowError(string msg)
-            {
-                StatusText = msg;
-                StatusVisible = Visibility.Visible;
-            }
+            return q.ToString("0.###", CultureInfo.GetCultureInfo("pt-BR"));
         }
     }
 }
