@@ -81,6 +81,8 @@ No painel web, o dono abre **Produção → Conferência**. No Windows, entra pe
 
 A contagem física anterior serve de referência para o dia seguinte, incorporando movimentos posteriores. Uma definição absoluta de estoque ou a implantação durante o dia inicia uma nova base no horário indicado. Nesse caso, o esperado só considera movimentos posteriores à base, e os totais continuam cobrindo o dia inteiro. Consultas de datas passadas não usam o estoque atual para inventar um saldo histórico.
 
+Para dias anteriores à implantação, o relatório também usa saldos gravados pelo caixa antes das vendas aprovadas. O movimento deve corresponder ao produto, à quantidade vendida e aos saldos antes e depois da venda. Se faltar um acerto entre duas vendas, o cálculo recomeça a partir do saldo documentado na venda seguinte. Isso não cria um envio nem uma contagem física retroativa.
+
 O histórico registra o autor, o horário e o motivo. Só é possível lançar no dia corrente. Se faltar confirmação, tente novamente na mesma tela para reutilizar o identificador. Se já saiu, consulte o histórico antes de repetir. Se o saldo mudou, atualize a consulta.
 
 ## Produção e expedição na versão 1.1.22

@@ -71,6 +71,25 @@ WITH limites AS (
   JOIN pares p ON p.loja=a."storeId" AND p.produto=a."productId"
   LEFT JOIN public.producao_operacao o ON o.rede=p_rede AND o.operacao=a."productionOperation"
   CROSS JOIN limites l WHERE a."tenantId"=p_rede AND a."createdAt"<l.fim
+), vendas_legadas AS (
+  -- Antes da implantação nem toda reposição passava pelo painel. O próprio PDV
+  -- registrava quanto tinha antes e depois da venda. Use apenas pares verificáveis
+  -- de venda e movimento, exclusivamente nos dias anteriores à base de implantação.
+  SELECT b.loja,b.produto,v."saleDate" em,m."balanceBefore"::numeric antes,
+    lag(m."balanceAfter"::numeric) OVER (
+      PARTITION BY b.loja,b.produto,v."saleDate"::date ORDER BY v."saleDate",m.id
+    ) anterior
+  FROM public.conferencia_base b JOIN pares p USING(loja,produto)
+  JOIN public."Sale" v ON v."storeId"=b.loja AND v."tenantId"=b.rede
+  JOIN public."StockMovement" m ON m."saleId"=v.id AND m."productId"=b.produto
+    AND m."storeId"=b.loja AND m."tenantId"=b.rede
+  CROSS JOIN limites l
+  WHERE b.rede=p_rede AND l.fim<=b.criado_em AND v."saleDate"<(p_dia+1)::timestamp
+    AND v."paymentStatus"='APROVADO' AND m.type='SAIDA' AND m.reason='VENDA'
+    AND m.quantity>0 AND m."balanceAfter">=0
+    AND m."balanceBefore"::numeric-m.quantity::numeric=m."balanceAfter"::numeric
+    AND m.quantity::numeric=(SELECT sum(i.quantity::numeric) FROM public."SaleItem" i
+                            WHERE i."saleId"=v.id AND i."productId"=b.produto)
 ), bases AS (
   -- A última contagem física de um dia anterior inicia o próximo período.
   -- A de hoje é sempre a medida a confrontar, mesmo após uma recontagem.
@@ -82,6 +101,11 @@ WITH limites AS (
     WHERE c.rede=p_rede AND c.acao='SOBRA' AND c.criado_em<l.inicio
     UNION ALL
     SELECT a.loja,a.produto,a.em,a.saldo FROM ajustes a WHERE a.entrada IS NULL AND a.saida IS NULL
+    UNION ALL
+    -- Primeira venda do dia ou início de uma nova sequência após um acerto não
+    -- documentado. A base imediatamente anterior inclui a própria venda uma vez.
+    SELECT v.loja,v.produto,(v.em AT TIME ZONE 'America/Sao_Paulo')-interval '1 microsecond',v.antes
+    FROM vendas_legadas v WHERE v.anterior IS DISTINCT FROM v.antes
   ) b ORDER BY loja,produto,em DESC
 ), primeira AS (
   -- Produto novo, sem foto de implantação. O primeiro lançamento traz o total já atualizado.

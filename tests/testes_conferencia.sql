@@ -266,3 +266,29 @@ BEGIN
 END;
 $historico$;
 RESET ROLE;
+
+-- A foto de implantação é futura em relação às vendas históricas. O painel antigo
+-- não conhecia a entrada de pão entre o primeiro e o segundo atendimento.
+DO $legado$
+DECLARE ontem date := (clock_timestamp() AT TIME ZONE 'America/Sao_Paulo')::date-1;
+BEGIN
+  INSERT INTO "Product"(id,"tenantId",name,type,"unitMeasure")
+    VALUES ('antigo','r1','Pão antigo','PAO_FRANCES','UN');
+  INSERT INTO conferencia_base(rede,loja,produto,quantidade,criado_em)
+    VALUES ('r1','b','antigo',300,clock_timestamp());
+  INSERT INTO "Sale"(id,"storeId","tenantId","saleDate","paymentStatus",total)
+    SELECT id,'b','r1',ontem+hora,estado,100
+    FROM (VALUES ('l1',time '08:00','APROVADO'),('l2',time '10:00','APROVADO'),
+      ('l3',time '11:00','APROVADO'),('l4',time '12:00','CANCELADO')) v(id,hora,estado);
+  INSERT INTO "SaleItem"(id,"saleId","productId",quantity)
+    SELECT id,id,'antigo',q FROM (VALUES ('l1',10),('l2',30),('l3',9),('l4',1)) i(id,q);
+  INSERT INTO "StockMovement"(id,"saleId","storeId","tenantId","productId",reason,type,quantity,"balanceBefore","balanceAfter")
+    SELECT id,id,'b','r1','antigo','VENDA','SAIDA',q,antes,antes-q
+    FROM (VALUES ('l1',10,15),('l2',30,200),('l3',9,170),('l4',1,999)) i(id,q,antes);
+  ASSERT pg_temp.linha('b','antigo',ontem) @>
+    '{"inicial":200,"vendido":49,"esperado":161,"sobra":null,"diferenca":null,"saldoAtual":null,"enviado":0}',
+    'Reconstrução anterior à implantação perdeu a mudança de saldo ou somou a venda duas vezes';
+  ASSERT pg_temp.linha('b','antigo') @> '{"inicial":300,"esperado":300,"vendido":0}',
+    'A consulta histórica interferiu na base da implantação';
+END;
+$legado$;
