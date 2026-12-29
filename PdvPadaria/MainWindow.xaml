@@ -2071,6 +2071,232 @@
                     </StackPanel>
                   </ScrollViewer>
                 </TabItem>
+                <TabItem x:Name="CustosTab" Header="Custos" Visibility="Collapsed">
+                  <Grid Loaded="Custos_Loaded">
+                    <Grid.Resources>
+                        <Style x:Key="CampoCusto" TargetType="TextBox" BasedOn="{StaticResource RoundedInputBox}">
+                            <Setter Property="Padding" Value="8,5"/>
+                            <Setter Property="Background" Value="{StaticResource BgBase}"/>
+                            <Setter Property="Height" Value="36"/>
+                        </Style>
+                        <Style x:Key="OpcaoCusto" TargetType="ComboBox" BasedOn="{StaticResource PremiumComboBox}">
+                            <Setter Property="Height" Value="36"/>
+                            <Setter Property="FontSize" Value="14"/>
+                            <Setter Property="SelectedValuePath" Value="Id"/>
+                            <Setter Property="DisplayMemberPath" Value="Nome"/>
+                        </Style>
+                        <Style x:Key="BlocoCusto" TargetType="Border">
+                            <Setter Property="Background" Value="{StaticResource Surface}"/>
+                            <Setter Property="CornerRadius" Value="12"/>
+                            <Setter Property="Padding" Value="16"/>
+                            <Setter Property="Margin" Value="0,0,0,12"/>
+                        </Style>
+                        <Style x:Key="SalvarCusto" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                            <Setter Property="Background" Value="{StaticResource Accent}"/>
+                            <Setter Property="Foreground" Value="{StaticResource BgBase}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Padding" Value="16,10"/>
+                            <Setter Property="BorderThickness" Value="0"/>
+                        </Style>
+                        <DataTemplate x:Key="LinhaResultadoCusto">
+                            <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,10">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Resultado}" Style="{StaticResource Type.H2}"
+                                                   Foreground="{Binding Cor}" Margin="12,0,0,0"/>
+                                        <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Valores}" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,4"/>
+                                    <TextBlock Text="{Binding Quantidades}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Aviso}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Visibility="{Binding TemAviso}"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <StackPanel x:Name="CustosPeriodo" DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBlock Text="De" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <DatePicker x:Name="CustosInicio" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Início do período"/>
+                            <TextBlock Text="até" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="8,0"/>
+                            <DatePicker x:Name="CustosFim" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Fim do período"/>
+                            <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="CustosAtualizar_Click" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="Custos e rentabilidade" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" Margin="0,8,0,12">
+                        <Button x:Name="CustosRepetir" Content="Tentar novamente" Style="{StaticResource ShortcutButton}" DockPanel.Dock="Right"
+                                Click="CustosRepetir_Click" Visibility="Collapsed"/>
+                        <TextBlock x:Name="CustosAviso" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TabControl Grid.Row="2" x:Name="CustosSecoes" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
+                        <TabItem Header="Ingredientes">
+                            <ScrollViewer x:Name="CustosIngredientesPagina" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,12,0">
+                                    <Border Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Preço da embalagem" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock Text="Informe a quantidade comprada e o valor total pago. Alterar o preço atualiza todas as fichas que usam o ingrediente a partir de agora."
+                                                       Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,5,0,12"/>
+                                            <ComboBox x:Name="CustosIngrediente" Style="{StaticResource OpcaoCusto}" SelectionChanged="CustosIngrediente_Changed"
+                                                      AutomationProperties.Name="Ingrediente a cadastrar ou atualizar"/>
+                                            <Grid Margin="0,14,0,12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*"/>
+                                                    <ColumnDefinition Width="95"/>
+                                                    <ColumnDefinition Width="1.1*"/>
+                                                    <ColumnDefinition Width="1.1*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Nome do ingrediente" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <TextBox x:Name="CustosNome" Style="{StaticResource CampoCusto}" MaxLength="80" AutomationProperties.Name="Nome do ingrediente"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                                    <TextBlock Text="Unidade" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <ComboBox x:Name="CustosUnidade" Style="{StaticResource PremiumComboBox}" Height="36" SelectedValuePath="Content"
+                                                              SelectionChanged="CustosPreco_Changed" AutomationProperties.Name="Unidade de compra">
+                                                        <ComboBoxItem Content="KG"/><ComboBoxItem Content="L"/><ComboBoxItem Content="UN"/>
+                                                    </ComboBox>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2" Margin="0,0,12,0">
+                                                    <TextBlock Text="Qtde. comprada" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <TextBox x:Name="CustosEmbalagem" Style="{StaticResource CampoCusto}" TextChanged="CustosPreco_Changed" AutomationProperties.Name="Quantidade comprada"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="3">
+                                                    <TextBlock Text="Preço total (R$)" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <TextBox x:Name="CustosPreco" Style="{StaticResource CampoCusto}" TextChanged="CustosPreco_Changed" AutomationProperties.Name="Preço total em reais"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" x:Name="CustosSalvarIngrediente" Style="{StaticResource SalvarCusto}" Click="CustosSalvarIngrediente_Click"/>
+                                                <TextBlock x:Name="CustosPrecoUnitario" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="Wrap"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock x:Name="CustosListaTitulo" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                    <ItemsControl x:Name="CustosIngredientesLista">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,8">
+                                                    <Button Content="Atualizar preço" Tag="{Binding Id}" Click="CustosAtualizarPreco_Click" DockPanel.Dock="Right" Style="{StaticResource ShortcutButton}"/>
+                                                    <StackPanel Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Detalhe}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Fichas técnicas">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,12,0">
+                                    <Border Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Composição de um lote" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock Text="Use a quantidade consumida na receita inteira e o rendimento final do lote. A ficha entra em vigor ao salvar e preserva os custos dos movimentos anteriores."
+                                                       Style="{StaticResource Type.Body}" Margin="0,5,0,12" TextWrapping="Wrap"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="154"/>
+                                                    <ColumnDefinition Width="154"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Produto" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <ComboBox x:Name="CustosFichaProduto" Style="{StaticResource OpcaoCusto}" SelectionChanged="CustosFichaProduto_Changed" AutomationProperties.Name="Produto da ficha"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                                    <TextBlock x:Name="CustosRendimentoRotulo" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <TextBox x:Name="CustosRendimento" Style="{StaticResource CampoCusto}" TextChanged="CustosFicha_Changed" AutomationProperties.Name="Rendimento"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Extras do lote (R$)" Style="{StaticResource Type.Caption}" Margin="0,0,0,5"/>
+                                                    <TextBox x:Name="CustosExtras" Style="{StaticResource CampoCusto}" TextChanged="CustosFicha_Changed" AutomationProperties.Name="Custos extras do lote em reais"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock x:Name="CustosFichaAtual" Style="{StaticResource Type.Caption}" Margin="0,8,0,16" TextWrapping="Wrap"/>
+                                            <DockPanel>
+                                                <Button Content="Adicionar ingrediente" DockPanel.Dock="Right" Style="{StaticResource ShortcutButton}" Click="CustosAdicionar_Click" Margin="10,0,0,0"/>
+                                                <ComboBox x:Name="CustosFichaIngrediente" Style="{StaticResource OpcaoCusto}" AutomationProperties.Name="Ingrediente a incluir na ficha"/>
+                                            </DockPanel>
+                                            <ItemsControl x:Name="CustosFichaItens" Margin="0,8">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,5">
+                                                            <Button DockPanel.Dock="Right" Content="Remover" Style="{StaticResource ShortcutButton}" Click="CustosRemover_Click"/>
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Unidade}" Width="45" Style="{StaticResource Type.Body}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                                            <TextBox DockPanel.Dock="Right" Width="126" Style="{StaticResource CampoCusto}" TextAlignment="Right"
+                                                                     Text="{Binding Quantidade, UpdateSourceTrigger=PropertyChanged}" TextChanged="CustosItem_Changed" AutomationProperties.Name="{Binding Nome}"/>
+                                                            <StackPanel Margin="0,0,10,0">
+                                                                <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding PrecoUnitario}" Style="{StaticResource Type.Caption}"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <DockPanel Margin="0,10,0,0">
+                                                <Button Content="Salvar ficha" DockPanel.Dock="Right" Style="{StaticResource SalvarCusto}" Click="CustosSalvarFicha_Click"/>
+                                                <TextBlock x:Name="CustosFichaPrevia" Style="{StaticResource Type.H2}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Rentabilidade e consumo">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,12,0">
+                                    <UniformGrid Columns="2" Margin="0,0,0,12">
+                                        <ComboBox x:Name="CustosFiltroLoja" Style="{StaticResource OpcaoCusto}" Margin="0,0,10,0" SelectionChanged="CustosFiltro_Changed" AutomationProperties.Name="Filtrar por loja"/>
+                                        <ComboBox x:Name="CustosFiltroProduto" Style="{StaticResource OpcaoCusto}" SelectionChanged="CustosFiltro_Changed" AutomationProperties.Name="Filtrar por produto"/>
+                                    </UniformGrid>
+                                    <Border Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Lucro bruto estimado" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock Text="Receita após descontos, menos o custo do que foi vendido e desperdiçado. Cada movimento usa a ficha e os preços vigentes na sua data."
+                                                       Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                            <ContentControl x:Name="CustosTotal" ContentTemplate="{StaticResource LinhaResultadoCusto}" HorizontalContentAlignment="Stretch"/>
+                                            <TextBlock x:Name="CustosSemMovimento" Style="{StaticResource Type.Caption}" Margin="0,8,0,0"
+                                                       Text="Nenhuma movimentação para o período e os filtros selecionados."/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Consumo teórico das fornadas" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock x:Name="CustosConsumoResumo" Style="{StaticResource Type.Body}" Margin="0,4,0,6" TextWrapping="Wrap"/>
+                                            <ItemsControl x:Name="CustosConsumo">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,5">
+                                                            <TextBlock Text="{Binding Custo}" DockPanel.Dock="Right" Style="{StaticResource Type.H2}"/>
+                                                            <TextBlock Text="{Binding Quantidade}" DockPanel.Dock="Right" Style="{StaticResource Type.Body}" Margin="10,0,24,0"/>
+                                                            <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel x:Name="CustosDetalhes">
+                                        <TextBlock Text="Por loja" Style="{StaticResource Type.H1}"/>
+                                        <ItemsControl x:Name="CustosPorLoja" ItemTemplate="{StaticResource LinhaResultadoCusto}"/>
+                                        <TextBlock Text="Por produto" Style="{StaticResource Type.H1}" Margin="0,16,0,0"/>
+                                        <ItemsControl x:Name="CustosPorProduto" ItemTemplate="{StaticResource LinhaResultadoCusto}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                  </Grid>
+                </TabItem>
               </TabControl>
             </TabItem>
 

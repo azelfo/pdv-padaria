@@ -45,6 +45,13 @@ async function main() {
     await db.exec(migracaoConferencia);
     await db.exec(conferencia);
     console.log('OK: conferência por loja e data, perdas, contagem física, permissões, estoque e sincronização.');
+    const [precos, custos] = sql('testes_custos.sql').split('-- APLICAR CUSTOS');
+    const migracaoCustos = sql('../docs/custos.sql');
+    await db.exec(precos);
+    await db.exec(migracaoCustos);
+    await db.exec(migracaoCustos);
+    await db.exec(custos);
+    console.log('OK: fichas técnicas, versões, consumo teórico e rentabilidade por produto e loja.');
   } finally { await db.close(); }
 }
 main().catch(e => {

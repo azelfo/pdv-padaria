@@ -116,6 +116,7 @@ namespace PdvPadaria
                 _donoPassword = loginPassword;
                 ProducaoEquipe.Visibility = Visibility.Visible;
                 ConferenciaTab.Visibility = Visibility.Visible;
+                CustosTab.Visibility = Visibility.Visible;
             }
 
             OperatorNameText.Text = CurrentUser.Name;
@@ -2388,7 +2389,7 @@ namespace PdvPadaria
             // de login.
             if (_sessaoEncerrada) return true;
             if (_encerrandoEmCurso) return false;
-            if (!PodeSairDaProducao() || !PodeSairDaConferencia()) return false;
+            if (!PodeSairDaProducao() || !PodeSairDaConferencia() || !PodeSairDosCustos()) return false;
             _encerrandoEmCurso = true;
             IsEnabled = false;
 

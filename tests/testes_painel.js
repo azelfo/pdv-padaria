@@ -46,6 +46,161 @@ function stock() {
   context.btn = button();
 }
 
+async function testarCustos(){
+  const fetchAnterior = context.fetch;
+  const consultas = [], pedidos = [];
+  const base = {lojaId:'l',loja:'Loja <b>Norte</b>',produtoId:'p',produto:'Pão <b>P</b>',unidade:'UN',
+    produzido:4,vendido:2,perdido:1,receita:1000,custoProducao:500,custoVendido:250,custoPerda:50,lucro:700,
+    producaoSemFicha:0,vendaSemFicha:0,perdaSemFicha:0};
+  const consumo = {lojaId:'l',produtoId:'p',produto:base.produto,ingredienteId:'i',nome:'Farinha <b>I</b>',unidade:'KG',quantidade:1.125,custo:123};
+  const farinha = {id:'i',nome:consumo.nome,unidade:'KG',embalagem:3,preco:29,versao:1};
+  const ovo = {id:'o',nome:'Ovo',unidade:'UN',embalagem:3,preco:1,versao:1};
+  const produtos = [{id:'p',nome:base.produto,unidade:'UN',precoVenda:500,ficha:null},
+    {id:'k',nome:'Bolo',unidade:'KG',precoVenda:1000,ficha:null,versaoFicha:4}];
+  const d = {perfil:'DONO',usuarioId:'dono',redeId:'r',origem:{id:'0',nome:'Origem'},hoje:'2026-08-31',
+    lojas:[{id:'l',nome:base.loja},{id:'s',nome:'Sul'}],produtos,ingredientes:[],
+    resultados:[base,{...base,lojaId:'s',loja:'Sul',unidade:'KG',vendaSemFicha:1,custoVendido:null,lucro:null},
+      {...base,produtoId:'k',produto:'Bolo',unidade:'KG',receita:0,lucro:-50,vendido:0,custoVendido:0,producaoSemFicha:4,custoProducao:null}],
+    consumo:[consumo,{...consumo,produtoId:'k',produto:'Bolo',quantidade:0.375,custo:77}]};
+  let salvar = ()=>{throw new Error('sem conexão')};
+  context.fetch = async (url,req)=>{
+    const p = JSON.parse(req.body);
+    let res;
+    if(url.endsWith('/get_custos_producao')){
+      consultas.push(p);
+      res = {...d,inicio:p.p_inicio || '2026-08-01',fim:p.p_fim || d.hoje};
+    }else if(url.endsWith('/salvar_custo_producao')){
+      pedidos.push(p);
+      res = await salvar(p);
+    }else return fetchAnterior(url,req);
+    return {ok:true,json:async()=>structuredClone(res)};
+  };
+  await el('prAbaCustos').onclick();
+  assert.ok(!el('ctConteudo').classList.contains('hidden'));
+  assert.equal(consultas.length,1);
+  el('ctNome').value=farinha.nome;
+  el('ctEmbalagem').value='3';
+  for(const invalido of ['-1','0','0,001','1e3','1000000,01']){
+    el('ctPreco').value=invalido;
+    await el('ctSalvarIngrediente').onclick();
+  }
+  assert.equal(pedidos.length,0);
+  el('ctPreco').value='0,29';
+  await Promise.all([el('ctSalvarIngrediente').onclick(),el('ctSalvarIngrediente').onclick()]);
+  assert.equal(pedidos.length,1);
+  assert.deepEqual(pedidos[0].p_dados,{id:null,nome:farinha.nome,unidade:'KG',embalagem:3,preco:29,versao:0});
+  assert.ok(!el('ctPendente').classList.contains('hidden'));
+  salvar=()=>({success:true,acao:'FICHA',id:'i',versao:1});
+  await el('ctRepetir').onclick();
+  assert.ok(el('ctIngredientes').disabled);
+  salvar=()=>{d.ingredientes=[farinha,ovo];return {success:true,acao:'INGREDIENTE',id:'i',versao:1}};
+  await el('ctRepetir').onclick();
+  assert.deepEqual(pedidos[2],pedidos[0]);
+  assert.ok(el('ctPendente').classList.contains('hidden'));
+  el('ctIngrediente').value='i';
+  el('ctIngrediente').onchange();
+  assert.ok(el('ctNome').disabled && el('ctUnidade').disabled);
+  el('ctPreco').value='0.01';
+  el('ctNome').value='Alteração indevida';
+  salvar = ()=>{farinha.preco=1;farinha.versao=2;return {success:true,acao:'INGREDIENTE',id:'i',versao:2}};
+  await el('ctSalvarIngrediente').onclick();
+  assert.equal(pedidos.at(-1).p_dados.nome,farinha.nome);
+  assert.equal(pedidos.at(-1).p_dados.versao,1);
+  el('ctIrFicha').onclick();
+  el('ctProdutoFicha').value='p';
+  el('ctProdutoFicha').onchange();
+  el('ctIng0').value='i';
+  el('ctQtd0').value='1';
+  el('ctAdicionar').onclick();
+  el('ctIng1').value='i';
+  el('ctQtd1').value='1';
+  el('ctRendimento').value='2';
+  el('ctRendimento').oninput();
+  assert.match(el('ctCalculo').innerHTML,/única linha/);
+  el('ctIng1').value='o';
+  el('ctRendimento').value='1,5';
+  el('ctRendimento').oninput();
+  assert.ok(el('ctSalvarFicha').disabled);
+  el('ctRendimento').value='2';
+  el('ctRendimento').oninput();
+  // Dois ingredientes de 1/3 centavo. O lote arredonda para 1 e o unitário para 0.
+  assert.match(el('ctCalculo').innerHTML,/Custo do lote.*0,01/);
+  assert.match(el('ctCalculo').innerHTML,/Custo por UN.*Menos de/);
+  salvar = ()=>{farinha.versao=3;return {error:'stale_version'}};
+  await el('ctSalvarFicha').onclick();
+  assert.equal(pedidos.at(-1).p_dados.itens[0].versaoIngrediente,2);
+  assert.match(el('ctStatus').textContent,/mudou/);
+  el('ctRemover1').onclick();
+  assert.equal(run('totalItensCt'),1);
+  el('ctProdutoFicha').value='k';
+  el('ctProdutoFicha').onchange();
+  assert.match(el('ctNovaUnidade').textContent,/Refaça.*KG/);
+  el('ctIng0').value='o';
+  el('ctQtd0').value='0,25';
+  el('ctExtras').value='0,10';
+  el('ctRendimento').value='1,25';
+  salvar = ()=>{
+    produtos[1].versaoFicha=5;
+    produtos[1].ficha={versao:5,rendimento:1.25,extras:10,itens:[{ingredienteId:'o',quantidade:0.25}],
+      custoLote:10,custoUnitario:8,atualizadoEm:'2026-08-01T12:30:00Z'};
+    return {success:true,acao:'FICHA',id:'k',versao:5};
+  };
+  await el('ctSalvarFicha').onclick();
+  assert.deepEqual(pedidos.at(-1).p_dados,{produtoId:'k',unidade:'KG',versao:4,rendimento:1.25,extras:10,
+    itens:[{ingredienteId:'o',quantidade:0.25,versaoIngrediente:1}]});
+  assert.ok(el('ctNovaUnidade').classList.contains('hidden'));
+  assert.match(el('ctVigencia').textContent,/09:30/);
+  assert.match(el('ctCalculo').innerHTML,/Custo por KG.*0,08/);
+  assert.equal(el('ctQtd0').value,'0,25');
+  el('ctAbaResultado').onclick();
+  assert.match(el('ctResumo').innerHTML,/indisponíveis/);
+  assert.match(el('ctResumo').innerHTML,/ct-lucro [^>]*>—/);
+  el('ctPorProduto').onclick();
+  assert.match(el('ctGrupos').innerHTML,/Pão .* · UN/);
+  assert.match(el('ctGrupos').innerHTML,/Pão .* · KG/);
+  assert.match(el('ctListaConsumo').innerHTML,/Consumo parcial/);
+  assert.match(el('ctListaConsumo').innerHTML,/1,5 KG/);
+  assert.match(el('ctListaConsumo').innerHTML,/2,00/);
+  for(const id of ['ctLoja','ctProduto','ctListaIngredientes','ctProdutoFicha','ctGrupos','ctListaConsumo'])
+    assert.doesNotMatch(el(id).innerHTML,/<b>/);
+  el('ctLoja').value='l';
+  el('ctProduto').value='p';
+  el('ctProduto').onchange();
+  assert.match(el('ctResumo').innerHTML,/7,00/);
+  assert.match(el('ctResumo').innerHTML,/70%/);
+  assert.match(el('ctListaConsumo').innerHTML,/1,125 KG/);
+  el('ctProduto').value='k';
+  el('ctProduto').onchange();
+  assert.doesNotMatch(el('ctResumo').innerHTML,/Margem/);
+  assert.match(el('ctResumo').innerHTML,/cf-falta/);
+  const antes = consultas.length;
+  for(const [de,ate] of [['2026-01-01','2026-05-01'],['2026-08-01','2026-09-01'],['2026-08-03','2026-08-01']]){
+    el('ctDe').value=de;
+    el('ctAte').value=ate;
+    await el('ctAplicar').onclick();
+  }
+  assert.equal(consultas.length,antes);
+  await el('ctSete').onclick();
+  assert.equal(consultas.at(-1).p_inicio,'2026-08-25');
+  assert.equal(consultas.at(-1).p_fim,d.hoje);
+  d.redeId='outra';
+  await el('prAtualizar').onclick();
+  assert.ok(el('ctConteudo').classList.contains('hidden'));
+  d.redeId='r';
+  await el('prAtualizar').onclick();
+  let concluir;
+  salvar = ()=>new Promise(resolve=>{concluir=()=>resolve({success:true,acao:'INGREDIENTE',id:'i',versao:4})});
+  el('ctPreco').value='1,00';
+  const pendente = el('ctSalvarIngrediente').onclick();
+  el('sairBtn').onclick();
+  concluir();
+  await pendente;
+  assert.equal(run('custos'),null);
+  assert.equal(run('tentativaCusto'),null);
+  for(const id of ['ctListaIngredientes','ctResumo','ctGrupos','ctItens','ctListaConsumo']) assert.equal(el(id).innerHTML,'');
+  context.fetch = fetchAnterior;
+}
+
 async function testarConferencia() {
   const fetchAnterior = context.fetch, hoje = run('diaBrasilia()');
   const lojas = [{id:'l',nome:'Loja <b>A</b>',origem:false,sincronizacao:'SEM_SINAL'},
@@ -299,6 +454,9 @@ async function testarProducao() {
   assert.equal(requests('gerir_equipe_producao').at(-1).p_dados.lojaId,'0');
   assert.equal(el('prSenha').value,'');
   await testarConferencia();
+  await entrar('dono');
+  await run("abrirAba('producao')");
+  await testarCustos();
   for(const id of ['lojas','prFuncionario','prPorLoja','prHistorico']) assert.equal(el(id).innerHTML,'');
 
   await entrar('ana');
@@ -306,7 +464,10 @@ async function testarProducao() {
   assert.ok(el('tab-producao').classList.contains('on'));
   assert.ok(el('prAbaEquipe').classList.contains('hidden'));
   assert.ok(el('prAbaConferencia').classList.contains('hidden'));
+  assert.ok(el('prAbaCustos').classList.contains('hidden'));
   const chamadas = log.length;
+  await el('prAbaCustos').onclick();
+  await el('ctSalvarIngrediente').onclick();
   await el('prAbaConferencia').onclick();
   await el('cfSalvar').onclick();
   await run("abrirAba('vendas')");
@@ -611,6 +772,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: estoque, categorias, pão, conferência por loja, perdas, sobras, caixas, produção, equipe, sessão, totais e cache OK.');
+  console.log('Painel: estoque, categorias, pão, conferência por loja, perdas, sobras, caixas, produção, custos, fichas, consumo, lucro, equipe, sessão e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

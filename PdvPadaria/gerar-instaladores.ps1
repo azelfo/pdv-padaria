@@ -140,7 +140,7 @@ $installers = foreach ($name in @('Setup_PadariaVenancio.exe', 'Setup_PadariaVen
 
 # Atualiza somente metadados locais; publique o pacote completo antes deste manifesto.
 $versionPath = Join-Path $rootDir 'docs\version.json'
-$versionMetadata = Get-Content -Raw -LiteralPath $versionPath | ConvertFrom-Json
+$versionMetadata = Get-Content -Raw -Encoding UTF8 -LiteralPath $versionPath | ConvertFrom-Json
 $newMetadata = [ordered]@{
     version = $version
     url = 'https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe'

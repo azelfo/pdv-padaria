@@ -167,9 +167,13 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 #prCadastro summary{cursor:pointer;margin-bottom:0}
 #prCadastro[open] summary{margin-bottom:10px}
 #prDia,#cfDia{min-width:0;flex:1}
+#prPainel>.periods{flex-wrap:wrap}
 #prPainel>.periods button{min-width:0}
 #prPainel>.periods #prAbaConferencia{flex:1.55}
-@media(max-width:400px){#prPainel>.periods button{font-size:13px;padding-inline:1px}}
+@media(max-width:420px){
+  #prPainel>.periods button{flex:1 1 25%;font-size:13px;padding-inline:2px}
+  #prPainel>.periods #prAbaConferencia{flex:1.4 1 34%}
+}
 #prConferencia summary{cursor:pointer;line-height:1.5}
 #prConferencia .cf-grade{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
 .cf-grade>div{background:var(--card2);padding:9px 4px;border-radius:8px;text-align:center}
@@ -192,6 +196,37 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 #prResumo h3:not(:first-child){border-top:1px solid var(--line);padding-top:15px;margin-top:15px}
 #prHistorico .pr-linha{align-items:start}
 @media(max-width:360px){#tab-producao .card{padding:12px}}
+
+/* -------- CUSTOS DE PRODUÇÃO -------- */
+#prCustos .ct-visoes{display:flex;gap:5px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.ct-visoes button{flex:1 0 auto;padding:8px 2px;min-height:44px;color:var(--muted);background:none;border-radius:0;border-bottom:2px solid transparent;font-size:14px}
+.ct-visoes button.on{border-color:var(--accent);color:var(--accent)}
+#prCustos .ct-dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+#prCustos input,#prCustos select{min-width:0;padding-inline:10px}
+#prCustos .btn-sm{font-size:14px}
+#prCustos .btn-primary{margin-top:14px}
+#prCustos summary{line-height:1.5;cursor:pointer}
+#prCustos h4{font-size:15px;margin-bottom:4px}
+#prCustos .ct-info{padding:10px 0 0;line-height:1.5;font-size:14px}
+.ct-item{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+.ct-item .link{color:var(--red-soft);display:block;text-align:right;width:100%}
+.ct-item output{display:block;text-align:right;font-size:14px;font-weight:600}
+.ct-dados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.ct-dados>div{border-radius:10px;background:var(--card2);padding:10px}
+.ct-dados span{display:block;color:var(--muted);font-size:13px;margin-bottom:4px}
+.ct-dados strong{font-size:16px}
+.ct-lucro{font-size:24px;font-weight:700;margin:4px 0}
+.ct-valor{text-align:right;font-size:15px;font-weight:600}
+#ctAdicionar{width:100%;margin:12px 0 4px}
+#ctAdicionar:disabled{opacity:.6}
+#ctProdutoFicha,#ctIngrediente{border-color:var(--muted)}
+#ctAplicar{width:100%;margin-top:12px}
+#ctPeriodo .periods{margin-bottom:8px}
+@media(max-width:380px){
+  .ct-visoes button{font-size:12px}
+  #ctPeriodo .ct-dupla{grid-template-columns:1fr;gap:0}
+  .ct-dados strong{font-size:14px}
+}
 
 /* -------- CAIXAS -------- */
 .caixas-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -402,6 +437,7 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
           <button id="prAbaLancar" aria-pressed="true" class="on">Lançar</button>
           <button id="prAbaResumo" aria-pressed="false">Resumo</button>
           <button id="prAbaConferencia" aria-pressed="false" class="hidden">Conferência</button>
+          <button id="prAbaCustos" aria-pressed="false" class="hidden">Custos</button>
           <button id="prAbaEquipe" aria-pressed="false" class="hidden">Equipe</button>
         </div>
 
@@ -488,6 +524,105 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
             <div id="cfHistorico"></div>
           </details>
           <div id="cfLista"></div>
+        </div>
+
+        <div id="prCustos" class="hidden">
+          <div class="ct-visoes" role="group" aria-label="Custos de produção">
+            <button id="ctAbaIngredientes" aria-pressed="true" class="on">Ingredientes</button>
+            <button id="ctAbaFicha" aria-pressed="false">Ficha técnica</button>
+            <button id="ctAbaResultado" aria-pressed="false">Resultado</button>
+            <button id="ctAbaConsumo" aria-pressed="false">Consumo</button>
+          </div>
+          <div id="ctStatus" role="status"></div>
+          <div class="card hidden" id="ctPendente">
+            <p id="ctTentativa"></p>
+            <button class="btn-primary" id="ctRepetir">Verificar sem duplicar</button>
+          </div>
+          <div id="ctConteudo" class="hidden">
+            <fieldset id="ctIngredientes">
+              <div class="card">
+                <h3>Custo por ingrediente</h3>
+                <label for="ctIngrediente">Escolha para atualizar ou cadastre um novo</label>
+                <select id="ctIngrediente"></select>
+                <label for="ctNome">Nome do ingrediente</label>
+                <input id="ctNome" maxlength="80" autocomplete="off" />
+                <label for="ctUnidade">Unidade de compra e de uso na ficha</label>
+                <select id="ctUnidade">
+                  <option value="KG">Quilo (KG)</option>
+                  <option value="L">Litro (L)</option>
+                  <option value="UN">Unidade (UN)</option>
+                </select>
+                <div class="ct-dupla">
+                  <div><label id="ctRotuloQtd" for="ctEmbalagem">Quantidade</label><input id="ctEmbalagem" inputmode="decimal" autocomplete="off" /></div>
+                  <div><label for="ctPreco">Preço da embalagem (R$)</label><input id="ctPreco" inputmode="decimal" autocomplete="off" /></div>
+                </div>
+                <p class="ct-info" id="ctCustoBase" aria-live="polite"></p>
+                <p class="muted ct-info" id="ctAvisoPreco"></p>
+                <button class="btn-primary" id="ctSalvarIngrediente">Cadastrar ingrediente</button>
+                <button class="link" id="ctIrFicha">Abrir fichas técnicas →</button>
+              </div>
+              <div class="card"><h3>Ingredientes cadastrados</h3><div id="ctListaIngredientes"></div></div>
+            </fieldset>
+
+            <fieldset id="ctFicha" class="hidden">
+              <div class="card">
+                <h3>Ficha técnica por produto</h3>
+                <p class="muted" id="ctCobertura"></p>
+                <label for="ctProdutoFicha">Produto de fabricação própria</label>
+                <select id="ctProdutoFicha"></select>
+                <p class="cf-alerta ct-info hidden" id="ctNovaUnidade"></p>
+                <button id="ctIrIngredientes" class="link">Cadastrar ingrediente →</button>
+                <div id="ctReceita" class="hidden">
+                  <p id="ctVigencia" class="muted"></p>
+                  <div class="ct-dupla">
+                    <div><label for="ctRendimento" id="ctRotuloRendimento">Rendimento</label><input id="ctRendimento" inputmode="numeric" autocomplete="off" /></div>
+                    <div><label for="ctExtras">Custos extras do lote (R$)</label><input id="ctExtras" inputmode="decimal" placeholder="0,00" autocomplete="off" /></div>
+                  </div>
+                  <p class="muted ct-info">Informe as quantidades usadas em um lote. Use a mesma unidade do ingrediente cadastrado.</p>
+                  <div id="ctItens"></div>
+                  <button class="btn-sm" id="ctAdicionar">+ Adicionar ingrediente</button>
+                  <div aria-live="polite" id="ctCalculo"></div>
+                  <p class="muted">A ficha passa a valer para os próximos registros. O histórico mantém os custos da época.</p>
+                  <button class="btn-primary" id="ctSalvarFicha">Salvar ficha técnica</button>
+                </div>
+              </div>
+            </fieldset>
+
+            <div id="ctPeriodo" class="card hidden">
+              <div class="periods" role="group" aria-label="Período dos custos">
+                <button id="ctHoje">Hoje</button>
+                <button id="ctSete">7 dias</button>
+                <button id="ctMes">Mês atual</button>
+              </div>
+              <div class="ct-dupla">
+                <div><label for="ctDe">De</label><input type="date" id="ctDe" /></div>
+                <div><label for="ctAte">Até</label><input type="date" id="ctAte" /></div>
+              </div>
+              <button class="btn-sm" id="ctAplicar">Aplicar período</button>
+              <p class="muted ct-info">Até 93 dias, incluindo as duas datas, no horário de Brasília.</p>
+              <label for="ctLoja">Loja</label>
+              <select id="ctLoja"></select>
+              <label for="ctProduto">Produto</label>
+              <select id="ctProduto"></select>
+              <p class="ct-info" id="ctIntervalo"></p>
+            </div>
+            <div id="ctResultado" class="hidden">
+              <div id="ctResumo"></div>
+              <div class="periods" role="group" aria-label="Agrupar resultado">
+                <button id="ctPorLoja" class="on" aria-pressed="true">Por loja</button>
+                <button id="ctPorProduto" aria-pressed="false">Por produto</button>
+              </div>
+              <div id="ctGrupos"></div>
+            </div>
+            <div id="ctConsumo" class="hidden">
+              <div class="card">
+                <h3>Consumo teórico</h3>
+                <h4 id="ctOrigem"></h4>
+                <p class="muted">Estimativa pelas fornadas registradas na loja de produção. Enviar às lojas não consome os ingredientes de novo. O cálculo não dá baixa no estoque.</p>
+                <div id="ctListaConsumo"></div>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div id="prEquipe" class="hidden">
@@ -883,7 +1018,7 @@ const horaProducao = new Intl.DateTimeFormat('pt-BR', {timeZone:'America/Sao_Pau
 let producao = null;
 let acaoProducao = 'FORNADA';
 let secaoProducao = 'Lancar';
-const secoesProducao = ['Lancar','Resumo','Conferencia','Equipe'];
+const secoesProducao = ['Lancar','Resumo','Conferencia','Custos','Equipe'];
 let conferencia = null;
 let tentativaConferencia = null;
 const tentativasProducao = new Map();
@@ -910,7 +1045,7 @@ function botaoPr(id, selecionado){
   $(id).setAttribute('aria-pressed',String(selecionado));
 }
 function secaoPr(secao){
-  if(['Equipe','Conferencia'].includes(secao) && (somenteProducao || producao?.perfil!=='DONO')) return;
+  if(['Equipe','Conferencia','Custos'].includes(secao) && (somenteProducao || producao?.perfil!=='DONO')) return;
   const anterior = secaoProducao;
   secaoProducao = secao;
   for(const nome of secoesProducao){
@@ -919,13 +1054,14 @@ function secaoPr(secao){
   }
   if(secao!=='Equipe') $('prSenha').value = '';
   // Uma perda na unidade de produção muda o saldo disponível para a expedição.
-  if(producao && (secao==='Conferencia' || anterior==='Conferencia')) return executarPr();
+  if(producao && ['Conferencia','Custos'].some(s=>s===secao || s===anterior)) return executarPr();
 }
 function limparProducao(){
   producao = null;
   acaoProducao = 'FORNADA';
   tentativasProducao.clear();
   limparConferencia();
+  limparCustos();
   $('prPainel').classList.add('hidden');
   $('prPainel').disabled = $('prAtualizar').disabled = false;
   $('prAtualizar').textContent = 'Atualizar';
@@ -1069,6 +1205,7 @@ function renderProducao(d){
   resumoPr(d.registros);
   $('prAbaEquipe').classList.toggle('hidden',d.perfil!=='DONO');
   $('prAbaConferencia').classList.toggle('hidden',d.perfil!=='DONO');
+  $('prAbaCustos').classList.toggle('hidden',d.perfil!=='DONO');
   if(d.perfil==='DONO') equipePr(d);
   $('prPainel').classList.remove('hidden');
 }
@@ -1110,6 +1247,7 @@ async function executarPr(operacao){
     if(operacao && !await operacao(sessao)) return;
     if(sessao!==creds) return;
     if(secaoProducao==='Conferencia') return await atualizarConferencia(sessao);
+    if(secaoProducao==='Custos') return await atualizarCustos(sessao);
     const d = await consultarProducao($('prDia').value || diaBrasilia());
     if(sessao!==creds || acessoRevogadoPr(d.error)) return;
     if(!d.error && d.perfil!==(somenteProducao?'MESTRE':'DONO')){
@@ -1488,6 +1626,412 @@ $('cfAcao').onchange = ()=>{ limparCamposCf(); previaCf(); };
 $('cfQtd').oninput = $('cfMotivo').oninput = ()=>{ avisoPr('cfStatus'); previaCf(); };
 $('cfSalvar').onclick = ()=>salvarConferencia(false);
 $('cfRepetir').onclick = ()=>salvarConferencia(true);
+
+// ---- Custos: fichas e preços atuais, resultados pelo custo na data do movimento. ----
+let custos = null, tentativaCusto = null, totalItensCt = 0;
+let periodoCt = {p_inicio:null,p_fim:null};
+let porLojaCt = true;
+const visoesCt = ['Ingredientes','Ficha','Resultado','Consumo'];
+const donoCt = ()=>!somenteProducao && producao?.perfil==='DONO' && secaoProducao==='Custos';
+function visaoCt(nome){
+  for(const aba of visoesCt){
+    botaoPr('ctAba'+aba,nome===aba);
+    $('ct'+aba).classList.toggle('hidden',nome!==aba);
+  }
+  $('ctPeriodo').classList.toggle('hidden',!['Resultado','Consumo'].includes(nome));
+}
+function limparCustos(){
+  custos = tentativaCusto = null;
+  totalItensCt = 0;
+  porLojaCt = true;
+  periodoCt = {p_inicio:null,p_fim:null};
+  for(const id of ['prAbaCustos','ctPendente','ctConteudo','ctReceita']) $(id).classList.add('hidden');
+  for(const id of ['ctItens','ctCalculo','ctResumo','ctGrupos','ctListaIngredientes','ctListaConsumo',
+                    'ctIngrediente','ctProdutoFicha','ctLoja','ctProduto']) $(id).innerHTML = '';
+  for(const id of ['ctIngrediente','ctProdutoFicha','ctLoja','ctProduto','ctDe','ctAte','ctNome','ctEmbalagem',
+                    'ctPreco','ctRendimento','ctExtras']) $(id).value = '';
+  for(const id of ['ctIntervalo','ctCustoBase','ctTentativa','ctAvisoPreco','ctCobertura','ctNovaUnidade',
+                    'ctVigencia','ctOrigem','ctRotuloRendimento','ctRotuloQtd']) $(id).textContent = '';
+  $('ctIngredientes').disabled = $('ctFicha').disabled = false;
+  avisoPr('ctStatus');
+  visaoCt('Ingredientes');
+}
+function custosValidos(d){
+  const id = s=>typeof s==='string' && !!s;
+  const cadastro = x=>id(x?.id) && id(x.nome);
+  const dinheiro = Number.isSafeInteger;
+  const positivo = n=>Number.isFinite(n) && n>=0.001 && n<=1000000;
+  if(d.perfil!=='DONO' || !id(d.usuarioId) || d.usuarioId!==producao.usuarioId || d.redeId!==producao.redeId ||
+     !id(d.redeId) || d.origem?.id!==producao.origem.id || ![d.inicio,d.fim,d.hoje].every(s=>/^\d{4}-\d\d-\d\d$/.test(s)) ||
+     d.inicio>d.fim || d.fim>d.hoje || (periodoCt.p_inicio && (d.inicio!==periodoCt.p_inicio || d.fim!==periodoCt.p_fim)) ||
+     !Array.isArray(d.lojas) || !d.lojas.every(cadastro) || !Array.isArray(d.ingredientes) ||
+     !d.ingredientes.every(i=>cadastro(i) && ['KG','L','UN'].includes(i.unidade) && positivo(i.embalagem) &&
+       dinheiro(i.preco) && i.preco>0 && Number.isInteger(i.versao))) return false;
+  const ids = new Set(d.ingredientes.map(i=>i.id));
+  const ficha = f=>f===null || (positivo(f?.rendimento) && Number.isInteger(f.versao) &&
+    [f.extras,f.custoLote,f.custoUnitario].every(dinheiro) && Array.isArray(f.itens) && f.itens.length>=1 && f.itens.length<=50 &&
+    f.itens.every(i=>ids.has(i?.ingredienteId) && positivo(i.quantidade)));
+  return Array.isArray(d.produtos) && d.produtos.every(p=>cadastro(p) && id(p.unidade) && dinheiro(p.precoVenda) &&
+      Number.isSafeInteger(versaoFichaCt(p)) && ficha(p.ficha)) &&
+    Array.isArray(d.resultados) && d.resultados.every(r=>id(r?.lojaId) && id(r.produtoId) && id(r.produto) && id(r.loja) && id(r.unidade) &&
+      [r.produzido,r.vendido,r.perdido,r.producaoSemFicha,r.vendaSemFicha,r.perdaSemFicha].every(Number.isFinite) && dinheiro(r.receita) &&
+      [r.custoProducao,r.custoVendido,r.custoPerda,r.lucro].every(v=>v===null || dinheiro(v))) &&
+    Array.isArray(d.consumo) && d.consumo.every(c=>id(c?.produtoId) && id(c.lojaId) && id(c.ingredienteId) &&
+      id(c.nome) && id(c.unidade) && Number.isFinite(c.quantidade) && dinheiro(c.custo));
+}
+async function atualizarCustos(sessao){
+  if(!donoCt()) return;
+  const d = await rpcPr('get_custos_producao',periodoCt);
+  if(sessao!==creds || acessoRevogadoPr(d.error)) return;
+  if(d.error || !custosValidos(d)){
+    $('ctConteudo').classList.add('hidden');
+    periodoCt = {p_inicio:custos?.inicio||null,p_fim:custos?.fim||null};
+    avisoPr('prStatus',d.error==='invalid_period' ? 'Período inválido. Atualize para voltar ao intervalo anterior.' :
+      'Não foi possível atualizar os custos. Verifique a conexão e tente atualizar novamente.');
+    return;
+  }
+  const antes = custos;
+  custos = d;
+  periodoCt = {p_inicio:d.inicio,p_fim:d.fim};
+  $('ctDe').max = $('ctAte').max = d.hoje;
+  $('ctDe').value = d.inicio;
+  $('ctAte').value = d.fim;
+  const intervalo = x=>x.split('-').reverse().join('/');
+  $('ctIntervalo').textContent = 'Exibindo '+intervalo(d.inicio)+' a '+intervalo(d.fim);
+  $('ctOrigem').textContent = 'Produção · '+d.origem.nome;
+  const preencher = (campo,lista,titulo,rotulo=x=>x.nome)=>{
+    const atual = $(campo).value;
+    $(campo).innerHTML = opcoesPr(lista,rotulo,titulo);
+    $(campo).value = lista.some(i=>i.id===atual) ? atual : '';
+  };
+  const produtos = new Map(d.produtos.map(p=>[p.id,p]));
+  const lojas = new Map(d.lojas.map(l=>[l.id,l]));
+  for(const r of d.resultados){
+    if(!produtos.has(r.produtoId)) produtos.set(r.produtoId,{id:r.produtoId,nome:r.produto});
+    if(!lojas.has(r.lojaId)) lojas.set(r.lojaId,{id:r.lojaId,nome:r.loja});
+  }
+  preencher('ctLoja',[...lojas.values()],'Todas as lojas');
+  preencher('ctProduto',[...produtos.values()],'Todos os produtos');
+  preencher('ctIngrediente',d.ingredientes,'Novo ingrediente',i=>i.nome+' · '+i.unidade);
+  preencher('ctProdutoFicha',d.produtos,'Selecione o produto',p=>p.nome+' · '+p.unidade+' · '+(p.ficha?'Com ficha':versaoFichaCt(p)?'Refazer ficha':'Sem ficha'));
+  $('ctCobertura').textContent = `${d.produtos.filter(p=>p.ficha).length} de ${d.produtos.length} produtos com ficha.`+
+    (!d.ingredientes.length?' Cadastre primeiro os ingredientes.':'');
+  // Ao consultar outro período, mantenha rascunhos se as versões continuam iguais.
+  const ingrediente = ingredienteCt($('ctIngrediente').value);
+  if(!antes || antes.ingredientes.find(i=>i.id===ingrediente?.id)?.versao!==ingrediente?.versao) abrirIngredienteCt();
+  else calcularIngredienteCt();
+  const produto = produtoFichaCt();
+  const original = antes?.produtos.find(p=>p.id===produto?.id);
+  if(!produto || !original || !totalItensCt || original.unidade!==produto.unidade || versaoFichaCt(original)!==versaoFichaCt(produto)) abrirFichaCt();
+  else montarItensCt(lerItensCt());
+  $('ctListaIngredientes').innerHTML = d.ingredientes.map(i=>`
+    <div class="pr-linha"><div>${textoHtml(i.nome)}
+      <div class="muted">${quantiaPr(i.embalagem,i.unidade)} por ${brl(i.preco)}</div></div>
+      <div class="ct-valor">${precoBaseCt(i)}</div>
+    </div>`).join('') || '<p class="muted">Nenhum ingrediente cadastrado.</p>';
+  resultadosCt();
+  $('ctConteudo').classList.remove('hidden');
+}
+
+// Entrada em centavos ou milésimos sem arredondar uma fração digitada a mais.
+function inteiroCt(texto,casas=3){
+  const partes = /^(\d+)(?:[,.](\d+))?$/.exec(texto.trim());
+  if(!partes || (partes[2]?.length||0)>casas) return null;
+  const n = Number(partes[1]+(partes[2]||'').padEnd(casas,'0'));
+  return Number.isSafeInteger(n) ? n : null;
+}
+const milCt = n=>BigInt(Math.round(n*1000));
+const centavosCt = (numerador,denominador)=>Number((2n*numerador+denominador)/(2n*denominador));
+const reaisCt = centavos=>(centavos/100).toFixed(2).replace('.',',');
+const ingredienteCt = id=>custos?.ingredientes.find(i=>i.id===id);
+const produtoFichaCt = ()=>custos?.produtos.find(p=>p.id===$('ctProdutoFicha').value);
+const versaoFichaCt = p=>p.versaoFicha ?? p.ficha?.versao ?? 0;
+function precoBaseCt(i){
+  const valor = centavosCt(BigInt(i.preco)*1000n,milCt(i.embalagem));
+  return (valor ? brl(valor) : 'Menos de '+brl(1))+' / '+i.unidade;
+}
+function abrirIngredienteCt(){
+  const atual = ingredienteCt($('ctIngrediente').value);
+  $('ctNome').disabled = $('ctUnidade').disabled = !!atual;
+  $('ctNome').value = atual?.nome || '';
+  $('ctUnidade').value = atual?.unidade || 'KG';
+  $('ctEmbalagem').value = atual ? fmtQtd(atual.embalagem) : '';
+  $('ctPreco').value = atual ? reaisCt(atual.preco) : '';
+  $('ctSalvarIngrediente').textContent = atual ? 'Atualizar custo' : 'Cadastrar ingrediente';
+  $('ctAvisoPreco').textContent = atual ? (atual.atualizadoEm ? 'Preço vigente desde '+dataCaixa(atual.atualizadoEm)+'. ' : '')+
+    'A alteração vale para todas as fichas que usam este ingrediente, a partir de agora.' :
+    'Informe o preço total pago pela quantidade da embalagem.';
+  calcularIngredienteCt();
+}
+function calcularIngredienteCt(){
+  const atual = ingredienteCt($('ctIngrediente').value);
+  const nome = atual?.nome || $('ctNome').value.trim(), unidade = atual?.unidade || $('ctUnidade').value;
+  const quantidade = inteiroCt($('ctEmbalagem').value);
+  const preco = inteiroCt($('ctPreco').value,2);
+  const dados = {id:atual?.id||null,versao:atual?.versao||0,nome,unidade,embalagem:quantidade/1000,preco};
+  $('ctRotuloQtd').textContent = 'Quantidade por embalagem ('+unidade+')';
+  let erro = '';
+  if([...nome].length<2 || [...nome].length>80) erro = 'Use de 2 a 80 caracteres no nome.';
+  else if(!['KG','L','UN'].includes(unidade) || !quantidade || quantidade>1000000000) erro = 'Informe de 0,001 a 1.000.000, com até 3 casas decimais.';
+  else if(!preco || preco>100000000) erro = 'Informe de R$ 0,01 a R$ 1.000.000,00, com até 2 casas decimais.';
+  $('ctCustoBase').textContent = erro ? (nome ? erro : '') : 'Custo por unidade · '+precoBaseCt(dados);
+  $('ctSalvarIngrediente').disabled = !!erro;
+  if(!erro) return dados;
+}
+function abrirFichaCt(){
+  const p = produtoFichaCt();
+  const refazer = p && !p.ficha && versaoFichaCt(p)>0;
+  $('ctNovaUnidade').classList.toggle('hidden',!refazer);
+  $('ctNovaUnidade').textContent = refazer ? 'A unidade do produto mudou. Refaça a ficha com o rendimento em '+p.unidade+'.' : '';
+  $('ctVigencia').textContent = p?.ficha?.atualizadoEm ? 'Ficha vigente desde '+dataCaixa(p.ficha.atualizadoEm)+'.' : '';
+  $('ctReceita').classList.toggle('hidden',!p || !custos.ingredientes.length);
+  $('ctRendimento').value = p?.ficha ? fmtQtd(p.ficha.rendimento) : '';
+  $('ctExtras').value = p?.ficha ? reaisCt(p.ficha.extras) : '';
+  $('ctItens').innerHTML = $('ctCalculo').innerHTML = '';
+  totalItensCt = 0;
+  if(!p || !custos.ingredientes.length) return;
+  $('ctRotuloRendimento').textContent = 'Rendimento do lote ('+p.unidade+')';
+  $('ctRendimento').inputMode = p.unidade==='KG' ? 'decimal' : 'numeric';
+  montarItensCt(p.ficha ? p.ficha.itens.map(i=>({id:i.ingredienteId,qtd:fmtQtd(i.quantidade)})) : [{}]);
+}
+function lerItensCt(){
+  return Array.from({length:totalItensCt},(_,i)=>({id:$('ctIng'+i).value,qtd:$('ctQtd'+i).value}));
+}
+function montarItensCt(itens){
+  totalItensCt = itens.length;
+  const opcoes = opcoesPr(custos.ingredientes,i=>i.nome+' · '+i.unidade,'Escolha o ingrediente');
+  $('ctItens').innerHTML = itens.map((_,i)=>`<div class="ct-item">
+    <label for="ctIng${i}">Ingrediente ${i+1}</label><select id="ctIng${i}">${opcoes}</select>
+    <div class="ct-dupla">
+      <div><label id="ctLabel${i}" for="ctQtd${i}">Quantidade</label>
+        <input id="ctQtd${i}" inputmode="decimal" autocomplete="off" /></div>
+      <div><output id="ctParcela${i}"></output>
+        <button id="ctRemover${i}" class="link ${totalItensCt===1?'hidden':''}">Remover</button></div>
+    </div>
+  </div>`).join('');
+  itens.forEach((item,i)=>{
+    $('ctIng'+i).value = item.id||'';
+    $('ctQtd'+i).value = item.qtd||'';
+    $('ctIng'+i).onchange = $('ctQtd'+i).oninput = calcularFichaCt;
+    $('ctRemover'+i).onclick = ()=>montarItensCt(lerItensCt().filter((_,j)=>i!==j));
+  });
+  $('ctAdicionar').disabled = itens.length>=Math.min(50,custos.ingredientes.length);
+  calcularFichaCt();
+}
+function calcularFichaCt(){
+  const p = produtoFichaCt();
+  if(!p) return;
+  const rendimento = inteiroCt($('ctRendimento').value);
+  const extras = inteiroCt($('ctExtras').value.trim() || '0',2);
+  let erro = '';
+  if(!rendimento || rendimento>1000000000 || (p.unidade!=='KG' && rendimento%1000!==0))
+    erro = p.unidade==='KG' ? 'Informe o rendimento em KG com até 3 casas decimais.' : 'Informe o rendimento em número inteiro positivo.';
+  else if(extras===null || extras>100000000) erro = 'Use até R$ 1.000.000,00 em custos extras, com até 2 casas decimais.';
+  else if(totalItensCt<1 || totalItensCt>50) erro = 'Inclua de 1 a 50 ingredientes.';
+  // Cada parcela é uma fração de centavos. Arredonde só ao exibir o lote e o unitário.
+  let numerador = BigInt(extras||0), denominador = 1n;
+  const itens = [], ids = new Set();
+  lerItensCt().forEach(({id,qtd},i)=>{
+    const ing = ingredienteCt(id), quantidade = inteiroCt(qtd);
+    $('ctLabel'+i).textContent = ing ? 'Quantidade ('+ing.unidade+')' : 'Quantidade';
+    $('ctParcela'+i).textContent = '—';
+    if(!ing || !quantidade || quantidade>1000000000){
+      erro ||= 'Selecione cada ingrediente e informe de 0,001 a 1.000.000 com até 3 casas decimais.';
+      return;
+    }
+    if(ids.has(id)) erro ||= 'Use uma única linha por ingrediente.';
+    ids.add(id);
+    const n = BigInt(ing.preco)*BigInt(quantidade), d = milCt(ing.embalagem);
+    numerador = numerador*d+n*denominador;
+    denominador *= d;
+    const valor = centavosCt(n,d);
+    $('ctParcela'+i).textContent = valor ? brl(valor) : 'Menos de '+brl(1);
+    itens.push({ingredienteId:id,quantidade:quantidade/1000,versaoIngrediente:ing.versao});
+  });
+  const lote = centavosCt(numerador,denominador);
+  if(lote<1 || lote>100000000) erro ||= 'O custo do lote deve ficar entre R$ 0,01 e R$ 1.000.000,00.';
+  $('ctSalvarFicha').disabled = !!erro;
+  if(erro){
+    $('ctCalculo').innerHTML = `<p class="ct-info cf-alerta">${erro}</p>`;
+    return;
+  }
+  const unitario = centavosCt(numerador*1000n,denominador*BigInt(rendimento));
+  $('ctCalculo').innerHTML = `<div class="ct-dados">
+    <div><span>Custo do lote</span><strong>${brl(lote)}</strong></div>
+    <div><span>Custo por ${textoHtml(p.unidade)}</span><strong>${unitario?brl(unitario):'Menos de '+brl(1)}</strong></div>
+  </div><p class="muted">Preço de venda atual · ${brl(p.precoVenda)} por ${textoHtml(p.unidade)}</p>`;
+  return {produtoId:p.id,unidade:p.unidade,versao:versaoFichaCt(p),rendimento:rendimento/1000,extras,itens};
+}
+
+function salvarCusto(acao){
+  if(!donoCt() || !custos || $('prPainel').disabled || $('ctConteudo').classList.contains('hidden') && !tentativaCusto) return;
+  if(acao){
+    if(tentativaCusto) return;
+    const ingrediente = acao==='INGREDIENTE';
+    const dados = ingrediente ? calcularIngredienteCt() : calcularFichaCt();
+    if(!dados) return;
+    const alvo = ingrediente ? dados.nome : produtoFichaCt().nome;
+    const descricao = (ingrediente?'Ingrediente · ':'Ficha técnica · ')+alvo;
+    if((ingrediente ? dados.versao : produtoFichaCt().ficha) && !confirm(descricao+'\n'+(ingrediente ?
+      'Atualizar o preço ou a embalagem em todas as fichas que usam este ingrediente?' :
+      'Substituir a ficha atual para os próximos registros?'))) return;
+    tentativaCusto = {p_operacao:crypto.randomUUID(),p_acao:acao,p_dados:dados};
+    $('ctTentativa').textContent = descricao;
+  }
+  if(!tentativaCusto) return;
+  return executarPr(async sessao=>{
+    const pedido = tentativaCusto;
+    const res = await rpcPr('salvar_custo_producao',pedido);
+    if(sessao!==creds || acessoRevogadoPr(res.error)) return false;
+    const erros = {
+      duplicate_name:'Já existe um ingrediente com esse nome. Selecione-o para atualizar o custo.',
+      stale_version:'O cadastro mudou durante a edição. Confira a versão atual antes de salvar novamente.',
+      ingredient_not_found:'Ingrediente não encontrado. Confira a lista atualizada.',
+      invalid_cost:'Confira os custos. Cada lote deve custar de R$ 0,01 a R$ 1.000.000,00.'
+    };
+    const erro = Object.hasOwn(erros,res.error) ? erros[res.error] : erroProducao(res.error);
+    const id = pedido.p_dados.produtoId || pedido.p_dados.id;
+    if(!erro && (res.error || res.success!==true || res.acao!==pedido.p_acao || typeof res.id!=='string' || !res.id ||
+       (id && id!==res.id) || res.versao!==pedido.p_dados.versao+1)){
+      avisoPr('ctStatus','O servidor não confirmou a gravação. Verifique a mesma operação antes de continuar.');
+      $('ctPendente').classList.remove('hidden');
+      $('ctIngredientes').disabled = $('ctFicha').disabled = true;
+      return false;
+    }
+    tentativaCusto = null;
+    $('ctPendente').classList.add('hidden');
+    $('ctTentativa').textContent = '';
+    $('ctIngredientes').disabled = $('ctFicha').disabled = false;
+    if(erro){
+      avisoPr('ctStatus',erro);
+      return ['stale_version','ingredient_not_found','product_not_found'].includes(res.error);
+    }
+    if(pedido.p_acao==='INGREDIENTE'){
+      abrirIngredienteCt();
+      avisoPr('ctStatus','Custo de '+pedido.p_dados.nome+' salvo.',true);
+    }else avisoPr('ctStatus','Ficha técnica salva. O novo custo vale a partir de agora.',true);
+    return true;
+  });
+}
+
+function aplicarPeriodoCt(inicio,fim){
+  if(!donoCt() || !custos || $('prPainel').disabled) return;
+  const dias = (Date.parse(fim)-Date.parse(inicio))/86400000+1;
+  if(!Number.isInteger(dias) || dias<1 || dias>93 || fim>custos.hoje || fim<'1900-01-01'){
+    avisoPr('ctStatus','Escolha um intervalo de 1 a 93 dias, sem datas futuras.');
+    return;
+  }
+  avisoPr('ctStatus');
+  periodoCt = {p_inicio:inicio,p_fim:fim};
+  return executarPr();
+}
+function gruposCt(linhas,campo){
+  const grupos = new Map();
+  for(const r of linhas){
+    const chave = campo==='produtoId' ? JSON.stringify([r.produtoId,r.unidade]) : r[campo];
+    if(!grupos.has(chave)) grupos.set(chave,[]);
+    grupos.get(chave).push(r);
+  }
+  return [...grupos.values()];
+}
+function somaCt(linhas,campo){
+  if(linhas.some(r=>r[campo]===null)) return null;
+  const total = linhas.reduce((n,r)=>n+r[campo],0);
+  return Number.isSafeInteger(total) ? total : null;
+}
+const valorCt = n=>n===null ? '—' : brl(n);
+function totaisCt(linhas){
+  const receita = somaCt(linhas,'receita');
+  const vendido = linhas.some(r=>r.vendaSemFicha>0) ? null : somaCt(linhas,'custoVendido');
+  const perda = linhas.some(r=>r.perdaSemFicha>0) ? null : somaCt(linhas,'custoPerda');
+  const produzido = linhas.some(r=>r.producaoSemFicha>0) ? null : somaCt(linhas,'custoProducao');
+  const lucro = vendido===null || perda===null ? null : somaCt(linhas,'lucro');
+  const margem = lucro!==null && receita>0 ? (lucro/receita).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1}) : '';
+  return {receita,vendido,perda,produzido,lucro,margem};
+}
+function detalharCt(r){
+  const qtd = v=>textoHtml(quantiaPr(v,r.unidade));
+  const semFicha = [['produção',r.producaoSemFicha],['vendas',r.vendaSemFicha],['perdas',r.perdaSemFicha]]
+    .filter(([,v])=>v>0).map(([nome,v])=>nome+' · '+qtd(v));
+  const t = totaisCt([r]);
+  return `<div class="ct-item">
+    <h4>${textoHtml(porLojaCt?r.produto:r.loja)}</h4>
+    <p class="muted">Produzido ${qtd(r.produzido)} · Vendido ${qtd(r.vendido)} · Perda ${qtd(r.perdido)}</p>
+    <p class="muted">Receita ${valorCt(t.receita)} · Custo vendido ${valorCt(t.vendido)} · Perdas ${valorCt(t.perda)}</p>
+    <p class="muted">Custo da produção ${valorCt(t.produzido)}</p>
+    <p class="ct-info">Lucro bruto ${valorCt(t.lucro)}${t.margem?' · '+t.margem:''}</p>
+    ${semFicha.length ? `<p class="cf-alerta ct-info">Sem ficha em ${semFicha.join(' / ')}</p>` : ''}
+  </div>`;
+}
+function resultadosCt(){
+  if(!custos || !donoCt()) return;
+  const loja = $('ctLoja').value, produto = $('ctProduto').value;
+  const inclui = r=>(!loja || loja===r.lojaId) && (!produto || produto===r.produtoId);
+  const linhas = custos.resultados.filter(inclui);
+  const total = totaisCt(linhas);
+  const falta = total.lucro===null || total.produzido===null;
+  $('ctResumo').innerHTML = linhas.length ? `<div class="card">
+    <div class="muted">Lucro bruto estimado</div>
+    <div class="ct-lucro ${total.lucro===null?'':total.lucro<0?'cf-falta':'cf-ok'}">${valorCt(total.lucro)}</div>
+    ${total.margem ? `<p>Margem · ${total.margem}</p>` : ''}
+    <div class="ct-dados">
+      <div><span>Receita após descontos</span><strong>${valorCt(total.receita)}</strong></div>
+      <div><span>Custo do vendido</span><strong>${valorCt(total.vendido)}</strong></div>
+      <div><span>Custo das perdas</span><strong>${valorCt(total.perda)}</strong></div>
+      <div><span>Custo da produção</span><strong>${valorCt(total.produzido)}</strong></div>
+    </div>
+    <p class="muted">Lucro bruto = receita após descontos − custo do vendido − custo das perdas. A produção aparece à parte.</p>
+    ${falta ? '<p class="ct-info cf-alerta">Há movimentos sem ficha. Os totais afetados ficam indisponíveis (—). Abra os detalhes para conferir as quantidades.</p>' : ''}
+  </div>` : '<div class="card muted">Nenhuma movimentação neste período e filtro.</div>';
+  botaoPr('ctPorLoja',porLojaCt);
+  botaoPr('ctPorProduto',!porLojaCt);
+  $('ctGrupos').innerHTML = gruposCt(linhas,porLojaCt?'lojaId':'produtoId').map(grupo=>{
+    const t = totaisCt(grupo);
+    const qtd = campo=>textoHtml(quantiaPr(grupo.reduce((s,r)=>s+Math.round(r[campo]*1000),0)/1000,grupo[0].unidade));
+    return `<details class="card" ${grupo.length===1 || t.lucro===null || t.produzido===null?'open':''}>
+      <summary><strong>${textoHtml(porLojaCt?grupo[0].loja:grupo[0].produto+' · '+grupo[0].unidade)}</strong>
+        <span class="muted"> · Receita ${valorCt(t.receita)}</span>
+        <div>Lucro bruto ${valorCt(t.lucro)}${t.margem?' · '+t.margem:''}</div>
+      </summary>
+      ${!porLojaCt && grupo.length>1 ? `<p class="muted">Produzido ${qtd('produzido')} · Vendido ${qtd('vendido')} · Perda ${qtd('perdido')}</p>` : ''}
+      <p class="muted">Custo vendido ${valorCt(t.vendido)} · Perdas ${valorCt(t.perda)} · Produção ${valorCt(t.produzido)}</p>
+      ${grupo.map(detalharCt).join('')}
+    </details>`;
+  }).join('');
+  const consumo = custos.consumo.filter(inclui);
+  const parcial = linhas.some(r=>r.producaoSemFicha>0);
+  $('ctListaConsumo').innerHTML =
+    (parcial ? '<p class="ct-info cf-alerta">Consumo parcial. Há fornadas sem ficha técnica no período.</p>' : '')+
+    (consumo.length ? `<div class="pr-saldo"><span>Ingredientes${parcial?' · parcial':''}</span><strong>${valorCt(somaCt(consumo,'custo'))}</strong></div>`+
+      gruposCt(consumo,'ingredienteId').map(grupo=>{
+        const qtd = grupo.reduce((n,r)=>n+r.quantidade,0).toLocaleString('pt-BR',{maximumFractionDigits:6});
+        return `<div class="pr-linha"><div>${textoHtml(grupo[0].nome)}
+          <div class="muted">${qtd} ${textoHtml(grupo[0].unidade)}</div></div>
+          <div class="ct-valor">${valorCt(somaCt(grupo,'custo'))}</div></div>`;
+      }).join('') : '<p class="ct-info">Nenhuma fornada com ficha para estes filtros.</p>');
+}
+for(const nome of visoesCt) $('ctAba'+nome).onclick = ()=>{ avisoPr('ctStatus'); visaoCt(nome); };
+$('ctIrFicha').onclick = ()=>visaoCt('Ficha');
+$('ctIrIngredientes').onclick = ()=>visaoCt('Ingredientes');
+$('ctIngrediente').onchange = ()=>{ avisoPr('ctStatus'); abrirIngredienteCt(); };
+$('ctUnidade').onchange = $('ctNome').oninput = $('ctEmbalagem').oninput = $('ctPreco').oninput = calcularIngredienteCt;
+$('ctProdutoFicha').onchange = ()=>{ avisoPr('ctStatus'); abrirFichaCt(); };
+$('ctRendimento').oninput = $('ctExtras').oninput = calcularFichaCt;
+$('ctAdicionar').onclick = ()=>{
+  if(totalItensCt>=Math.min(50,custos.ingredientes.length)) return;
+  montarItensCt([...lerItensCt(),{}]);
+  $('ctIng'+(totalItensCt-1)).focus();
+};
+$('ctSalvarIngrediente').onclick = ()=>salvarCusto('INGREDIENTE');
+$('ctSalvarFicha').onclick = ()=>salvarCusto('FICHA');
+$('ctRepetir').onclick = ()=>salvarCusto();
+$('ctAplicar').onclick = ()=>aplicarPeriodoCt($('ctDe').value,$('ctAte').value);
+$('ctHoje').onclick = ()=>aplicarPeriodoCt(custos.hoje,custos.hoje);
+$('ctMes').onclick = ()=>aplicarPeriodoCt(custos.hoje.slice(0,8)+'01',custos.hoje);
+$('ctSete').onclick = ()=>aplicarPeriodoCt(new Date(Date.parse(custos.hoje)-6*86400000).toISOString().slice(0,10),custos.hoje);
+$('ctLoja').onchange = $('ctProduto').onchange = resultadosCt;
+$('ctPorLoja').onclick = ()=>{porLojaCt=true;resultadosCt();};
+$('ctPorProduto').onclick = ()=>{porLojaCt=false;resultadosCt();};
 
 // ---- Estoque ----
 function preencherSeletorLojas(id='estqLoja'){

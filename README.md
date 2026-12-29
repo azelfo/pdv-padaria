@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.23`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.23/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.24`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.24/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -67,6 +67,19 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 ## Estrutura do banco
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
+
+## Custos e rentabilidade na versão 1.1.24
+
+Aplique [custos.sql](docs/custos.sql) após [conferencia.sql](docs/conferencia.sql). Só o proprietário acessa esses dados, pelo painel web em **Produção → Custos** ou no Windows em **Entrar no Caixa → Painel da Rede → Custos**. Os cadastros exigem conexão com a nuvem. Nenhuma configuração do caixa precisa ser alterada.
+
+1. Em **Ingredientes**, informe quanto vem em cada embalagem e quanto pagou pelo pacote inteiro. Por exemplo, para um saco de 5 kg de farinha a R$ 22,00, escolha KG e informe 5 e 22,00. Use 0,250 KG para 250 gramas e 0,100 L para 100 ml.
+2. Na **Ficha técnica**, escolha o produto de fabricação própria, informe o rendimento de um lote e as quantidades de cada ingrediente nesse lote. Inclua custos adicionais por lote, como gás ou embalagem, se quiser considerá-los na margem. O exemplo acima custa R$ 4,40 por kg. Com 1 kg, mais R$ 1,60 de extras e rendimento de 20 unidades, cada unidade custa R$ 0,30.
+3. Confira o **consumo teórico** na loja de produção ou em todas as lojas. O cálculo usa a quantidade registrada nas fornadas dividida pelo rendimento, multiplicada pelos insumos da ficha. Expedições não consomem insumos de novo. A estimativa não movimenta o estoque físico de ingredientes.
+4. Filtre o **resultado** por loja, produto e período de até 93 dias no horário de Brasília. A receita inclui vendas aprovadas de fabricação própria e o desconto proporcional de cada item. O lucro bruto estimado desconta o custo dos itens vendidos e dos desperdícios registrados. A margem é o lucro dividido pela receita positiva. O custo das fornadas aparece separadamente para evitar contar o mesmo custo duas vezes. Despesas fixas, taxas e tributos só entram se incluídos nos custos informados.
+
+Cada movimento usa a ficha e os preços vigentes no instante em que ocorreu, inclusive se a venda sincronizar depois. Os cálculos guardam frações de centavo até a soma por loja, produto e unidade no período. Cada atualização de preço passa a valer para todas as fichas que usam aquele ingrediente. Trocar a unidade de venda encerra a ficha e exige uma nova. A edição mostra sempre os cadastros atuais, mesmo ao consultar períodos anteriores.
+
+Movimentos sem ficha vigente deixam os totais afetados em aberto. O cadastro antigo de custo do produto não serve como ficha. Confira as filas em **Caixas** antes de interpretar o resultado de uma loja.
 
 ## Conferência por loja na versão 1.1.23
 
