@@ -41,7 +41,7 @@ Os CABs são aplicados pelo DISM local, sem fazer busca no Windows Update. O scr
 ### Ordem de publicação
 
 1. Gere e confira os dois instaladores, suas versões e hashes SHA-256.
-2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.24`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.24/Setup_PadariaVenancio_Completo.exe`.
+2. **Envie primeiro o instalador completo para a GitHub Release `v1.1.25`**, como o arquivo `Setup_PadariaVenancio_Completo.exe`. Confirme o download público e o hash em `https://github.com/azelfo/pdv-padaria/releases/download/v1.1.25/Setup_PadariaVenancio_Completo.exe`.
 3. Só depois publique em `main` o instalador padrão rastreado, a página `docs/baixar.html` e o manifesto `docs/version.json`. O campo `url` mantém o pacote padrão para o atualizador; `fullUrl` aponta para o pacote completo da Release. A página lê a versão e os endereços desse manifesto.
 4. Aguarde a publicação do GitHub Pages e confira os dois botões da página pública. Preparar os arquivos localmente não os publica.
 
@@ -67,6 +67,18 @@ Deixe os campos opcionais vazios para usar os padrões. `STORE_SYNC_TOKEN` e `ST
 ## Estrutura do banco
 
 `prisma/schema.prisma` documenta as tabelas do Supabase (referência; sem tooling Node no repo).
+
+## Despesas, DRE gerencial e preço do pão na versão 1.1.25
+
+Atualize [custos.sql](docs/custos.sql) e depois aplique [financeiro.sql](docs/financeiro.sql). A implantação inicia o histórico do custo de revenda. Reaplicar os scripts preserva os lançamentos.
+
+Somente o dono acessa **Início → Despesas e DRE** no painel web e **Painel da Rede → Financeiro** no Windows. Escolha uma loja ou a rede e até 93 dias completos de Brasília.
+
+- Em **Despesas**, informe a loja ou a rede, a categoria, a descrição, o valor e a data de competência. Use a data a que o gasto se refere. Uma despesa central entra só no consolidado. Se lançar errado, cancele com motivo e registre a correção. O original fica no histórico. Em caso de falha de comunicação, repita pela opção de verificar a operação.
+- Em **DRE gerencial**, a receita líquida desconta os descontos e os tributos sobre vendas lançados. O resultado bruto desconta o custo dos itens vendidos e dos desperdícios. O resultado operacional considera as despesas operacionais e o lucro líquido estimado também desconta as despesas financeiras. A margem usa a receita líquida positiva. A apuração não infere tributos, despesas, pró-labore ou taxas que não foram cadastrados. Evite lançar novamente gastos já incluídos nas fichas técnicas.
+- Confira os custos pendentes e a sincronização dos caixas antes de fechar o período. A produção usa a ficha vigente. Itens de revenda usam o preço de custo cadastrado em **Estoque** no Windows a partir de sua vigência. Um custo desconhecido deixa os resultados afetados em aberto. O lançamento de uma despesa não movimenta o caixa nem o estoque.
+
+O pão usa a configuração sincronizada por loja. Com preço unitário de 50 centavos e faixas vazias, o PDV oferece venda por valor ou por quantidade. R$ 1,00 corresponde a dois pães e R$ 1,50 a três. O preço passa a valer em cada caixa ao receber a configuração atualizada. Uma alteração de preço não muda os cupons históricos.
 
 ## Custos e rentabilidade na versão 1.1.24
 

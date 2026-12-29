@@ -27,7 +27,7 @@ const abas = [...html.matchAll(/class="tab-btn[^"]*" data-tab="(\w+)"/g)].map(([
 });
 const context = vm.createContext({
   document: { getElementById: el, querySelectorAll: seletor => seletor==='.tab-btn' ? abas :
-      seletor==='.tab-pane' ? abas.map(b=>el('tab-'+b.dataset.tab)) : [],
+      seletor==='.tab-pane' ? [...abas.map(b=>el('tab-'+b.dataset.tab)),el('tab-financeiro')] : [],
     addEventListener: (name,fn) => eventos[name] = fn,
     querySelector: () => ({ querySelector: () => input, dataset: {} }) },
   navigator: {}, window: {}, confirm: () => true, setTimeout: () => 0, TextEncoder, crypto: require('node:crypto').webcrypto,
@@ -44,6 +44,148 @@ function stock() {
   el('estqLoja').value = 'A';
   el('estqCard').dataset.storeId = 'A';
   context.btn = button();
+}
+
+async function testarFinanceiro(){
+  const anterior = context.fetch;
+  const consultas = [], pedidos = [];
+  const dre = {lojaId:'a',loja:'Loja <b>A</b>',bruto:11000,desconto:500,tributos:500,receitaLiquida:10000,
+    custoProducao:2000,custoRevenda:1000,perdas:0,lucroBruto:7000,operacionais:200,resultadoOperacional:6800,
+    financeiras:300,lucroLiquido:6500,margem:65,despesasTotal:1000,despesasRede:0,porCategoria:[{categoria:'ALUGUEL',valor:200}]};
+  const semCusto = {...dre,lojaId:'b',loja:'Loja B',custoRevenda:null,lucroBruto:null,resultadoOperacional:null,lucroLiquido:null,margem:null};
+  const dados = {perfil:'DONO',usuarioId:'dono',redeId:'r',hoje:'2026-08-31',
+    lojas:[{id:'a',nome:dre.loja,ativa:true},{id:'b',nome:semCusto.loja,ativa:true},{id:'c',nome:'Inativa',ativa:false}],
+    categorias:[{id:'ALUGUEL',nome:'Aluguel <b>X</b>',grupo:'OPERACIONAL'}],
+    rede:{...semCusto,lojaId:null,loja:'Rede',custoProducao:null,despesasRede:250},
+    porLoja:[dre,semCusto,{...dre,lojaId:'c',loja:'Inativa',receitaLiquida:0,margem:null,lucroLiquido:-50}],
+    pendencias:[{lojaId:'b',loja:semCusto.loja,produtoId:'i',produto:'Pão <b>B</b>',unidade:'UN',quantidade:8,tipo:'FICHA',receita:123456},
+      {lojaId:'b',loja:semCusto.loja,produtoId:'j',produto:'Café',unidade:'KG',quantidade:0.4,tipo:'REVENDA',receita:140}],
+    despesas:[{id:'01234567-0000-4000-9000-000000000000',lojaId:null,loja:'Rede',dia:'2026-08-01',categoria:'ALUGUEL',
+      descricao:'Central <b>1</b>',valor:250,autor:'Ana <b>A</b>',criadoEm:'2026-08-01T15:00:00Z',cancelada:false}]};
+  let salvar = ()=>{throw new Error('resposta perdida')};
+  const sucesso = p=>({success:true,acao:p.p_acao,operacao:p.p_operacao,id:p.p_dados.id || p.p_operacao});
+  context.fetch = async (url,req)=>{
+    const p = JSON.parse(req.body);
+    let res;
+    if(url.endsWith('/get_financeiro')){
+      consultas.push(p);
+      res={...dados,inicio:p.p_inicio||'2026-08-01',fim:p.p_fim||dados.hoje};
+    }else if(url.endsWith('/salvar_despesa')){
+      pedidos.push(p);
+      res=await salvar(p);
+    }else return anterior(url,req);
+    return {ok:true,json:async()=>structuredClone(res)};
+  };
+  assert.ok(!el('abrirFinanceiro').classList.contains('hidden'));
+  await el('abrirFinanceiro').onclick();
+  assert.ok(el('tab-financeiro').classList.contains('on'));
+  assert.equal(el('finLucro').textContent,'Pendente');
+  assert.match(el('finMargem').textContent,/pendente/);
+  assert.match(el('finRateio').textContent,/2,50/);
+  assert.match(el('finLojas').innerHTML,/Margem de 65%/);
+  assert.match(el('finLojas').innerHTML,/Margem não aplicável/);
+  assert.match(el('finOrientacao').innerHTML,/Windows/);
+  assert.match(el('finOrientacao').innerHTML,/fichas técnicas/);
+  assert.match(el('finPendentesLista').innerHTML,/8 UN/);
+  assert.match(el('finPendentesLista').innerHTML,/0,4 KG/);
+  assert.doesNotMatch(el('finPendentesLista').innerHTML,/1\.234,56/);
+  for(const id of ['finPendentesLista','finLojas','finCategoria','finListaDespesas','finPorCategoria','finDestino'])
+    assert.doesNotMatch(el(id).innerHTML,/<b>/);
+  assert.doesNotMatch(el('finDestino').innerHTML,/Inativa/);
+  el('finLojas').onclick({target:{dataset:{loja:'0'}}});
+  assert.match(el('finLucro').textContent,/65,00/);
+  assert.match(el('finDemonstrativo').innerHTML,/Resultado operacional/);
+  assert.ok(el('finPendencias').classList.contains('hidden'));
+  assert.doesNotMatch(el('finListaDespesas').innerHTML,/Central/);
+  assert.equal(consultas.length,1);
+  for(const [de,ate] of [['2026-05-30','2026-08-31'],['2026-08-01','2026-09-01'],['2026-08-30','2026-08-01']]){
+    el('finDe').value=de;
+    el('finAte').value=ate;
+    await el('finAplicar').onclick();
+  }
+  assert.equal(consultas.length,1);
+  await el('finSete').onclick();
+  assert.equal(consultas.at(-1).p_inicio,'2026-08-25');
+  assert.equal(consultas.at(-1).p_fim,'2026-08-31');
+  el('finIrDespesas').onclick();
+  el('finDestino').value='loja:b';
+  el('finCategoria').value='ALUGUEL';
+  el('finDescricao').value='Conta   local';
+  el('finDia').value='2026-07-01';
+  for(const v of ['','-1','0','1,001','1000000,01','1e2']){
+    el('finValor').value=v;
+    await el('finSalvar').onclick();
+  }
+  el('finValor').value='1.234,56';
+  context.confirm=()=>false;
+  await el('finSalvar').onclick();
+  assert.equal(pedidos.length,0);
+  context.confirm=()=>true;
+  await Promise.all([el('finSalvar').onclick(),el('finSalvar').onclick()]);
+  assert.equal(pedidos.length,1);
+  assert.deepEqual(pedidos[0].p_dados,{lojaId:'b',dia:'2026-07-01',categoria:'ALUGUEL',descricao:'Conta local',valor:123456});
+  assert.ok(!el('finRepeticao').classList.contains('hidden'));
+  salvar=p=>({...sucesso(p),id:'invalido'});
+  await el('finRepetir').onclick();
+  assert.ok(el('finPainel').disabled);
+  salvar=p=>{
+    dados.despesas=[{...dados.despesas[0],...p.p_dados,id:p.p_operacao,loja:semCusto.loja}];
+    return sucesso(p);
+  };
+  await el('finRepetir').onclick();
+  assert.deepEqual(pedidos[2],pedidos[0]);
+  assert.match(el('finStatus').textContent,/1\.234,56/);
+  assert.equal(el('finLoja').value,'b');
+  assert.equal(consultas.at(-1).p_inicio,'2026-07-01');
+  assert.equal(consultas.at(-1).p_fim,'2026-07-01');
+  el('finListaDespesas').onclick({target:{dataset:{cancelar:'0'}}});
+  el('finMotivo').value='xx';
+  await el('finCancelar').onclick();
+  assert.equal(pedidos.length,3);
+  el('finMotivo').value='Duplicada <b>D</b>';
+  salvar=p=>{
+    Object.assign(dados.despesas[0],{cancelada:true,canceladaPor:'Dono',canceladaEm:'2026-08-31T15:30:00Z',motivo:p.p_dados.motivo});
+    return sucesso(p);
+  };
+  await el('finCancelar').onclick();
+  assert.equal(pedidos.at(-1).p_acao,'CANCELAR');
+  assert.equal(pedidos.at(-1).p_dados.id,pedidos[0].p_operacao);
+  assert.match(el('finListaDespesas').innerHTML,/Cancelada por Dono/);
+  assert.match(el('finListaDespesas').innerHTML,/Duplicada &lt;b&gt;/);
+  assert.doesNotMatch(el('finListaDespesas').innerHTML,/data-cancelar/);
+  el('finCategoria').value='ALUGUEL';
+  el('finDescricao').value='Central';
+  el('finDestino').value='rede';
+  el('finValor').value='0,29';
+  salvar=sucesso;
+  await el('finSalvar').onclick();
+  assert.equal(pedidos.at(-1).p_dados.lojaId,null);
+  assert.equal(pedidos.at(-1).p_dados.valor,29);
+  assert.equal(el('finLoja').value,'');
+  dados.redeId='outra';
+  await el('finAtualizar').onclick();
+  assert.ok(el('finPainel').classList.contains('hidden'));
+  dados.redeId='r';
+  await el('finAtualizar').onclick();
+  el('finVoltar').onclick();
+  assert.ok(el('tab-dashboard').classList.contains('on'));
+  assert.ok(!el('tab-financeiro').classList.contains('on'));
+  await el('abrirFinanceiro').onclick();
+  let terminar;
+  salvar=p=>new Promise(resolve=>{terminar=()=>resolve(sucesso(p))});
+  el('finCategoria').value='ALUGUEL';
+  el('finDescricao').value='Central';
+  el('finDestino').value='rede';
+  el('finValor').value='10';
+  const tardia=el('finSalvar').onclick();
+  el('sairBtn').onclick();
+  terminar();
+  await tardia;
+  for(const nome of ['donoFinanceiro','financeiro','tentativaFin']) assert.equal(run(nome),null);
+  assert.equal(el('finStatus').textContent,'');
+  assert.equal(el('finListaDespesas').innerHTML,'');
+  assert.equal(el('finDescricao').value,'');
+  context.fetch=anterior;
 }
 
 async function testarCustos(){
@@ -384,6 +526,9 @@ async function testarProducao() {
   }
   await entrar('gerente');
   assert.ok(el('abaProducao').classList.contains('hidden'));
+  assert.ok(el('abrirFinanceiro').classList.contains('hidden'));
+  await el('abrirFinanceiro').onclick();
+  assert.ok(!el('tab-financeiro').classList.contains('on'));
   await run("abrirAba('producao')");
   assert.ok(!el('tab-producao').classList.contains('on'));
   el('sairBtn').onclick();
@@ -457,6 +602,8 @@ async function testarProducao() {
   await entrar('dono');
   await run("abrirAba('producao')");
   await testarCustos();
+  await entrar('dono');
+  await testarFinanceiro();
   for(const id of ['lojas','prFuncionario','prPorLoja','prHistorico']) assert.equal(el(id).innerHTML,'');
 
   await entrar('ana');
@@ -466,6 +613,8 @@ async function testarProducao() {
   assert.ok(el('prAbaConferencia').classList.contains('hidden'));
   assert.ok(el('prAbaCustos').classList.contains('hidden'));
   const chamadas = log.length;
+  await el('abrirFinanceiro').onclick();
+  await el('finSalvar').onclick();
   await el('prAbaCustos').onclick();
   await el('ctSalvarIngrediente').onclick();
   await el('prAbaConferencia').onclick();
@@ -772,6 +921,6 @@ async function main() {
   events.fetch({ request: { method: 'GET', url: 'https://padaria.example/docs/index.html' },
     respondWith: () => { intercepted = true; } });
   assert.ok(intercepted);
-  console.log('Painel: estoque, categorias, pão, conferência por loja, perdas, sobras, caixas, produção, custos, fichas, consumo, lucro, equipe, sessão e cache OK.');
+  console.log('Painel: estoque, categorias, pão, conferência, produção, custos, fichas, consumo, DRE, despesas, caixas, equipe, sessão e cache OK.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

@@ -52,6 +52,13 @@ async function main() {
     await db.exec(migracaoCustos);
     await db.exec(custos);
     console.log('OK: fichas técnicas, versões, consumo teórico e rentabilidade por produto e loja.');
+    const [vendas, financeiro] = sql('testes_financeiro.sql').split('-- APLICAR FINANCEIRO');
+    const migracaoFinanceiro = sql('../docs/financeiro.sql');
+    await db.exec(vendas);
+    await db.exec(migracaoFinanceiro);
+    await db.exec(migracaoFinanceiro);
+    await db.exec(financeiro);
+    console.log('OK: DRE por competência, custos históricos, despesas, autorizações e cancelamentos.');
   } finally { await db.close(); }
 }
 main().catch(e => {

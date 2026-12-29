@@ -227,6 +227,7 @@ BEGIN
       sum(CASE WHEN tipo='FORNADA' THEN qtd ELSE 0 END) produzido,
       sum(CASE WHEN tipo='PERDA' THEN qtd ELSE 0 END) perdido,
       sum(CASE WHEN tipo='VENDA' AND custo IS NULL THEN qtd ELSE 0 END) sem_venda,
+      sum(CASE WHEN tipo='VENDA' AND custo IS NULL THEN receita ELSE 0 END) receita_sem_ficha,
       sum(CASE WHEN tipo='FORNADA' AND custo IS NULL THEN qtd ELSE 0 END) sem_producao,
       sum(CASE WHEN tipo='PERDA' AND custo IS NULL THEN qtd ELSE 0 END) sem_perda,
       round(sum(CASE WHEN tipo='VENDA' THEN custo ELSE 0 END)) cv,
@@ -263,6 +264,7 @@ BEGIN
       'lojaId',loja,'loja',loja_nome,'produtoId',produto,'produto',produto_nome,'unidade',unidade,
       'produzido',produzido,'vendido',vendido,'perdido',perdido,'receita',receita,
       'producaoSemFicha',sem_producao,'vendaSemFicha',sem_venda,'perdaSemFicha',sem_perda,
+      'receitaSemFicha',receita_sem_ficha,
       'custoProducao',CASE WHEN sem_producao=0 THEN cp END,
       'custoVendido',CASE WHEN sem_venda=0 THEN cv END,'custoPerda',CASE WHEN sem_perda=0 THEN cd END,
       'lucro',CASE WHEN sem_venda=0 AND sem_perda=0 THEN receita-cv-cd END

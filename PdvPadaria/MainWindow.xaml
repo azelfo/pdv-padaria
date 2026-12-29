@@ -1314,25 +1314,14 @@
                             </Grid>
                         </Border>
 
-                        <!-- Card Lucro Bruto (somente DONO) -->
-                        <Border x:Name="DashProfitCard" Grid.Column="4" BorderBrush="{StaticResource BorderSoft}" BorderThickness="1" CornerRadius="12" Effect="{StaticResource ElevCard}" Visibility="Collapsed">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#141419" Offset="0.0"/>
-                                    <GradientStop Color="#1d1d24" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Grid>
-                                <Border Height="3" Background="#10b981" CornerRadius="12,12,0,0" VerticalAlignment="Top"/>
-                                <Border Padding="15" Margin="0,3,0,0">
-                                    <StackPanel>
-                                        <TextBlock Text="LUCRO BRUTO" FontSize="10" FontWeight="Bold" Foreground="{StaticResource TextSubtle}" Margin="0,0,0,8"/>
-                                        <TextBlock x:Name="DashProfitText" Text="R$ 0,00" FontSize="26" FontWeight="Black" Foreground="#10b981"/>
-                                        <TextBlock Text="Faturamento − Custo" FontSize="11" Foreground="{StaticResource TextSubtle}" Margin="0,4,0,0"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
+                        <Button x:Name="DashProfitCard" Grid.Column="4" Click="DashboardFinanceiro_Click" Visibility="Collapsed"
+                                Style="{StaticResource ShortcutButton}" Padding="8,6" ToolTip="Abrir a DRE gerencial por dias completos, com todos os pagamentos">
+                            <StackPanel>
+                                <TextBlock Text="FINANCEIRO" Style="{StaticResource Type.Label}"/>
+                                <TextBlock Text="Abrir DRE →" Style="{StaticResource Type.H1}" Foreground="{StaticResource Accent}" Margin="0,4"/>
+                                <TextBlock Text="Dias completos" Style="{StaticResource Type.Caption}"/>
+                            </StackPanel>
+                        </Button>
                     </Grid>
 
                     <!-- Detalhamento: Métodos de Pagamento & Ranking de Produtos -->
@@ -1595,23 +1584,48 @@
             <TabItem Header="Rede">
               <TabControl x:Name="RedeSubTabs" Background="Transparent" BorderThickness="0" SelectionChanged="RedeSubTabs_SelectionChanged">
                 <TabControl.Resources>
+                    <Style x:Key="CampoCusto" TargetType="TextBox" BasedOn="{StaticResource RoundedInputBox}">
+                        <Setter Property="Padding" Value="8,5"/>
+                        <Setter Property="Background" Value="{StaticResource BgBase}"/>
+                        <Setter Property="Height" Value="36"/>
+                    </Style>
+                    <Style x:Key="OpcaoCusto" TargetType="ComboBox" BasedOn="{StaticResource PremiumComboBox}">
+                        <Setter Property="Height" Value="36"/>
+                        <Setter Property="FontSize" Value="14"/>
+                        <Setter Property="SelectedValuePath" Value="Id"/>
+                        <Setter Property="DisplayMemberPath" Value="Nome"/>
+                    </Style>
+                    <Style x:Key="BlocoCusto" TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource Surface}"/>
+                        <Setter Property="CornerRadius" Value="12"/>
+                        <Setter Property="Padding" Value="16"/>
+                        <Setter Property="Margin" Value="0,0,0,12"/>
+                    </Style>
+                    <Style x:Key="SalvarCusto" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="Background" Value="{StaticResource Accent}"/>
+                        <Setter Property="Foreground" Value="{StaticResource BgBase}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Padding" Value="16,10"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                    </Style>
                     <!-- Reverte o "ocultar abas" herdado do MainTabControl: aqui as abas DEVEM aparecer -->
                     <Style TargetType="TabItem">
                         <Setter Property="Visibility" Value="Visible"/>
-                        <Setter Property="Foreground" Value="{StaticResource TextSubtle}"/>
+                        <Setter Property="Foreground" Value="{StaticResource TextMuted}"/>
                         <Setter Property="FontSize" Value="14"/>
                         <Setter Property="FontWeight" Value="SemiBold"/>
                         <Setter Property="Cursor" Value="Hand"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="TabItem">
-                                    <Border x:Name="bd" Background="{StaticResource Surface}" CornerRadius="8" Padding="16,9" Margin="0,0,8,12">
-                                        <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+                                    <Border x:Name="bd" Background="{StaticResource Surface}" CornerRadius="8" Padding="11,8" Margin="0,0,6,8">
+                                        <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}" MaxWidth="180"
+                                                   VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsSelected" Value="True">
                                             <Setter TargetName="bd" Property="Background" Value="{StaticResource Accent}"/>
-                                            <Setter Property="Foreground" Value="#1a1205"/>
+                                            <Setter Property="Foreground" Value="{StaticResource BgBase}"/>
                                         </Trigger>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="bd" Property="Opacity" Value="0.85"/>
@@ -2074,30 +2088,6 @@
                 <TabItem x:Name="CustosTab" Header="Custos" Visibility="Collapsed">
                   <Grid Loaded="Custos_Loaded">
                     <Grid.Resources>
-                        <Style x:Key="CampoCusto" TargetType="TextBox" BasedOn="{StaticResource RoundedInputBox}">
-                            <Setter Property="Padding" Value="8,5"/>
-                            <Setter Property="Background" Value="{StaticResource BgBase}"/>
-                            <Setter Property="Height" Value="36"/>
-                        </Style>
-                        <Style x:Key="OpcaoCusto" TargetType="ComboBox" BasedOn="{StaticResource PremiumComboBox}">
-                            <Setter Property="Height" Value="36"/>
-                            <Setter Property="FontSize" Value="14"/>
-                            <Setter Property="SelectedValuePath" Value="Id"/>
-                            <Setter Property="DisplayMemberPath" Value="Nome"/>
-                        </Style>
-                        <Style x:Key="BlocoCusto" TargetType="Border">
-                            <Setter Property="Background" Value="{StaticResource Surface}"/>
-                            <Setter Property="CornerRadius" Value="12"/>
-                            <Setter Property="Padding" Value="16"/>
-                            <Setter Property="Margin" Value="0,0,0,12"/>
-                        </Style>
-                        <Style x:Key="SalvarCusto" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                            <Setter Property="Background" Value="{StaticResource Accent}"/>
-                            <Setter Property="Foreground" Value="{StaticResource BgBase}"/>
-                            <Setter Property="FontWeight" Value="SemiBold"/>
-                            <Setter Property="Padding" Value="16,10"/>
-                            <Setter Property="BorderThickness" Value="0"/>
-                        </Style>
                         <DataTemplate x:Key="LinhaResultadoCusto">
                             <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,10">
                                 <StackPanel>
@@ -2291,6 +2281,201 @@
                                         <TextBlock Text="Por produto" Style="{StaticResource Type.H1}" Margin="0,16,0,0"/>
                                         <ItemsControl x:Name="CustosPorProduto" ItemTemplate="{StaticResource LinhaResultadoCusto}"/>
                                     </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+                  </Grid>
+                </TabItem>
+                <TabItem x:Name="FinanceiroTab" Header="Financeiro" Visibility="Collapsed">
+                  <Grid Loaded="Financeiro_Loaded">
+                    <Grid.Resources>
+                        <DataTemplate x:Key="LinhaDre">
+                            <Border BorderBrush="{StaticResource BorderSoft}" BorderThickness="0,0,0,1" Padding="0,8">
+                                <DockPanel>
+                                    <TextBlock Text="{Binding Valor}" DockPanel.Dock="Right" Style="{StaticResource Type.H2}"
+                                               Foreground="{Binding Cor}" Margin="12,0,0,0"/>
+                                    <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+                    </Grid.Resources>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <DockPanel x:Name="FinanceiroConsulta">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <TextBlock Text="De" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <DatePicker x:Name="FinanceiroInicio" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Início do período financeiro"/>
+                            <TextBlock Text="até" Style="{StaticResource Type.Body}" VerticalAlignment="Center" Margin="8,0"/>
+                            <DatePicker x:Name="FinanceiroFim" Style="{StaticResource PremiumDatePicker}" Language="pt-BR" Width="126" Height="36" AutomationProperties.Name="Fim do período financeiro"/>
+                            <Button Content="Atualizar" Style="{StaticResource ShortcutButton}" Click="FinanceiroAtualizar_Click" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Text="Despesas e DRE" Style="{StaticResource Type.Display}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DockPanel Grid.Row="1" Margin="0,8,0,12">
+                        <ComboBox x:Name="FinanceiroFiltroLoja" DockPanel.Dock="Left" Width="216" Margin="0,0,12,0" Style="{StaticResource OpcaoCusto}"
+                                  SelectionChanged="FinanceiroFiltroLoja_Changed" AutomationProperties.Name="Filtrar despesas e DRE por loja" IsEnabled="False"/>
+                        <Button x:Name="FinanceiroRepetir" DockPanel.Dock="Right" Content="Tentar novamente" Style="{StaticResource ShortcutButton}"
+                                Margin="12,0,0,0" Click="FinanceiroRepetir_Click" Visibility="Collapsed"/>
+                        <TextBlock x:Name="FinanceiroAviso" Style="{StaticResource Type.Body}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    </DockPanel>
+                    <TabControl x:Name="FinanceiroSecoes" Grid.Row="2" Background="Transparent" BorderThickness="0" Visibility="Collapsed">
+                        <TabItem Header="DRE gerencial">
+                            <ScrollViewer x:Name="FinanceiroPaginaDre" VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="0,0,12,0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.25*"/>
+                                            <ColumnDefinition Width="12"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource BlocoCusto}">
+                                            <StackPanel>
+                                                <TextBlock x:Name="FinanceiroDreTitulo" Style="{StaticResource Type.H1}" TextWrapping="Wrap"/>
+                                                <ItemsControl x:Name="FinanceiroDre" ItemTemplate="{StaticResource LinhaDre}"/>
+                                                <TextBlock x:Name="FinanceiroDreNota" Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel Grid.Column="2">
+                                            <Border Style="{StaticResource BlocoCusto}">
+                                                <StackPanel>
+                                                    <TextBlock Text="LUCRO LÍQUIDO ESTIMADO" Style="{StaticResource Type.Label}"/>
+                                                    <TextBlock x:Name="FinanceiroLucro" Style="{StaticResource Type.Display}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                    <TextBlock x:Name="FinanceiroMargem" Style="{StaticResource Type.Body}"/>
+                                                    <TextBlock x:Name="FinanceiroAlerta" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                                    <TextBlock Text="Confira as despesas que faltam e as vendas pendentes de sincronização." Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <Border Style="{StaticResource BlocoCusto}">
+                                                <StackPanel>
+                                                    <TextBlock Text="Despesas por categoria" Style="{StaticResource Type.H2}"/>
+                                                    <ItemsControl x:Name="FinanceiroPorCategoria" ItemTemplate="{StaticResource LinhaDre}"/>
+                                                    <TextBlock x:Name="FinanceiroCentrais" Style="{StaticResource Type.Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                                    <Button Content="Ver e lançar despesas" Click="FinanceiroAbrirDespesas_Click" Style="{StaticResource ShortcutButton}" Margin="0,12,0,0"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                    <Border x:Name="FinanceiroPorLojaBloco" Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Resultado por loja" Style="{StaticResource Type.H2}"/>
+                                            <ItemsControl x:Name="FinanceiroPorLoja">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,10,0,0">
+                                                            <Button Content="Ver DRE" DockPanel.Dock="Right" Tag="{Binding Id}" Click="FinanceiroVerLoja_Click"
+                                                                    Style="{StaticResource ShortcutButton}" Margin="10,0,0,0"/>
+                                                            <StackPanel>
+                                                                <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Detalhe}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Resultado}" Foreground="{Binding Cor}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                            </StackPanel>
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="FinanceiroPendenciasBloco" Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Custos pendentes" Style="{StaticResource Type.H2}" Foreground="{StaticResource Accent}"/>
+                                            <TextBlock x:Name="FinanceiroOrientacao" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,6"/>
+                                            <ItemsControl x:Name="FinanceiroPendencias">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,6">
+                                                            <TextBlock Text="{Binding Nome}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Detalhe}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Despesas">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" x:Name="FinanceiroPagina">
+                                <StackPanel Margin="0,0,12,0">
+                                    <Border x:Name="FinanceiroLancamento" Style="{StaticResource BlocoCusto}">
+                                        <StackPanel>
+                                            <TextBlock Text="Nova despesa" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock Text="Use a data de competência. Despesas da rede ficam no consolidado, sem rateio. Evite lançar novamente insumos e extras já incluídos nas fichas."
+                                                       Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="142"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="1.1*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,10,0">
+                                                    <TextBlock Text="Competência" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <DatePicker x:Name="DespesaDia" Language="pt-BR" Height="36" Style="{StaticResource PremiumDatePicker}" AutomationProperties.Name="Data de competência"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="0,0,10,0">
+                                                    <TextBlock Text="Destino da despesa" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="DespesaLoja" Style="{StaticResource OpcaoCusto}" AutomationProperties.Name="Loja ou rede"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Categoria" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <ComboBox x:Name="DespesaCategoria" Style="{StaticResource OpcaoCusto}" AutomationProperties.Name="Categoria da despesa"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <DockPanel Margin="0,12,0,10">
+                                                <StackPanel DockPanel.Dock="Right" Margin="10,0,0,0" Width="160">
+                                                    <TextBlock Text="Valor (R$)" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="DespesaValor" Style="{StaticResource CampoCusto}" AutomationProperties.Name="Valor da despesa em reais"/>
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Text="Descrição" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                                    <TextBox x:Name="DespesaDescricao" MaxLength="140" Style="{StaticResource CampoCusto}" AutomationProperties.Name="Descrição da despesa"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <Button Content="Lançar despesa" Style="{StaticResource SalvarCusto}" HorizontalAlignment="Right" Click="DespesaLancar_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="FinanceiroCancelamento" Style="{StaticResource BlocoCusto}" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <TextBlock Text="Cancelar despesa" Style="{StaticResource Type.H1}"/>
+                                            <TextBlock x:Name="DespesaCancelarDetalhe" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,8"/>
+                                            <TextBlock Text="Motivo do cancelamento" Style="{StaticResource Type.Caption}" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="DespesaMotivo" MaxLength="140" Style="{StaticResource CampoCusto}" AutomationProperties.Name="Motivo do cancelamento"/>
+                                            <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,10,0,0">
+                                                <Button Content="Voltar" Style="{StaticResource ShortcutButton}" Click="DespesaVoltar_Click" Margin="0,0,8,0"/>
+                                                <Button Content="Confirmar cancelamento" Style="{StaticResource SalvarCusto}" Click="DespesaCancelar_Click"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <ComboBox DockPanel.Dock="Right" x:Name="DespesaFiltroCategoria" Style="{StaticResource OpcaoCusto}" Width="230"
+                                                  AutomationProperties.Name="Filtrar despesas por categoria" SelectionChanged="DespesaFiltro_Changed"/>
+                                        <CheckBox DockPanel.Dock="Right" x:Name="DespesaSomenteRede" Content="Só despesas centrais" VerticalAlignment="Center"
+                                                  Foreground="{StaticResource TextPrimary}" Margin="0,0,12,0" Click="DespesaFiltro_Changed"/>
+                                        <TextBlock Text="Histórico" Style="{StaticResource Type.H1}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="DespesaResumo" Style="{StaticResource Type.Body}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                                    <ItemsControl x:Name="DespesaHistorico">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderThickness="0,0,0,1" BorderBrush="{StaticResource BorderSoft}" Padding="0,10">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="Cancelar" Tag="{Binding Id}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                                Style="{StaticResource ShortcutButton}" Visibility="{Binding PodeCancelar}" Click="DespesaAbrirCancelamento_Click"/>
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Titulo}" Style="{StaticResource Type.H2}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Descricao}" Style="{StaticResource Type.Body}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Autor}" Style="{StaticResource Type.Caption}" TextWrapping="Wrap"/>
+                                                            <TextBlock Text="{Binding Cancelamento}" Foreground="{StaticResource DangerSoft}" TextWrapping="Wrap" Visibility="{Binding Cancelada}"/>
+                                                        </StackPanel>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>

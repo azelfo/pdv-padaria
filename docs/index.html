@@ -228,6 +228,61 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
   .ct-dados strong{font-size:14px}
 }
 
+/* -------- FINANCEIRO DO PROPRIETÁRIO -------- */
+#abrirFinanceiro{
+  width:100%;display:flex;align-items:center;gap:12px;text-align:left;color:var(--text);
+  background:var(--card);border:1px solid var(--line);padding:13px 15px;border-radius:14px;margin-bottom:14px
+}
+#abrirFinanceiro svg{flex:none;color:var(--accent)}
+#abrirFinanceiro small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+#abrirFinanceiro .seta{margin-left:auto;color:var(--accent);font-size:24px}
+#tab-financeiro{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#tab-financeiro fieldset{min-width:0;border:none}
+#tab-financeiro .muted{font-size:13px;line-height:1.5}
+#tab-financeiro h3{font-size:16px;margin-bottom:10px}
+#tab-financeiro .btn-sm{font-size:14px}
+#tab-financeiro .btn-sm:disabled{opacity:.6;cursor:default}
+#tab-financeiro select{appearance:auto;-webkit-appearance:menulist}
+#tab-financeiro input,#tab-financeiro select{min-width:0;padding-inline:10px}
+#tab-financeiro .periods{gap:6px}
+#tab-financeiro .periods button{padding-inline:3px}
+#tab-financeiro .err,#tab-financeiro .ok{margin:0 0 12px}
+#tab-financeiro summary{cursor:pointer}
+#tab-financeiro details[open]>summary{margin-bottom:12px}
+#tab-financeiro .caixas-head{gap:6px}
+#tab-financeiro .caixas-head button{padding-inline:11px}
+#tab-financeiro .fin-dupla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px}
+#tab-financeiro .fin-dupla label{margin-top:0}
+#tab-financeiro .btn-primary{margin-top:12px}
+#tab-financeiro .link{color:var(--accent);min-height:42px}
+#finPeriodo{margin-bottom:10px}
+#finDatas summary{font-size:14px;line-height:1.5}
+#finAplicar{width:100%;margin-top:12px}
+#finNovo summary,#finLucro{color:var(--accent);font-weight:700}
+#finLucro{font-size:26px;margin:4px 0}
+#finLucro.negativo{color:var(--red-soft)}
+#finLucro.positivo{color:var(--green)}
+.fin-linha{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;font-size:14px}
+.fin-linha>:last-child{max-width:55%;text-align:right;flex-shrink:0;font-weight:600}
+.fin-linha + .fin-linha,.fin-item{border-top:1px solid var(--line)}
+.fin-linha.total{font-weight:700;color:var(--accent)}
+.fin-item{padding:12px 0}
+.fin-item:last-child{padding-bottom:0}
+.fin-item .fin-linha{padding:0 0 5px}
+.fin-item h4{font-size:15px;line-height:1.4}
+button.fin-linha{width:100%;text-align:left;align-items:center;border-radius:0;min-height:54px;background:none;color:var(--text)}
+button.fin-linha>*{pointer-events:none}
+button.fin-linha span.muted{display:block;font-weight:400}
+.fin-nota{font-size:14px;line-height:1.5;margin-top:10px}
+#finPrevia,#finResumoCancelar{border-left:3px solid var(--accent);padding:10px;background:var(--card2)}
+#finPrevia:empty{display:none}
+#finListaDespesas button{color:var(--red-soft)}
+@media(max-width:380px){
+  #tab-financeiro .card{padding:12px}
+  #tab-financeiro .fin-dupla{grid-template-columns:1fr}
+  #tab-financeiro .caixas-head h2{font-size:17px}
+}
+
 /* -------- CAIXAS -------- */
 .caixas-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
 .caixas-head h2{font-size:19px}
@@ -411,6 +466,14 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
         <div class="kpi"><div class="v" id="tLojas">—</div><div class="l">Lojas</div></div>
       </div>
 
+      <button id="abrirFinanceiro" class="hidden" aria-controls="tab-financeiro">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 3v17h16M8 15l4-5 3 2 5-7M15 5h5v5"/>
+        </svg>
+        <span>Despesas e DRE<small>Lucro da rede e de cada loja</small></span>
+        <span class="seta" aria-hidden="true">›</span>
+      </button>
+
       <div class="card">
         <div class="sec-title">Por loja</div>
         <div id="lojas"></div>
@@ -423,6 +486,113 @@ button{cursor:pointer;border:none;border-radius:10px;font-weight:600;font-size:1
 
       <div id="dashErr" class="err hidden"></div>
       <div class="sub" id="atualizado"></div>
+    </div>
+
+    <!-- FINANCEIRO -->
+    <div id="tab-financeiro" class="tab-pane">
+      <div class="caixas-head">
+        <button class="btn-sm" id="finVoltar">‹ Início</button>
+        <h2>Financeiro</h2>
+        <button class="btn-sm" id="finAtualizar">Atualizar</button>
+      </div>
+      <div id="finStatus" role="status"></div>
+      <div id="finErro" role="alert"></div>
+      <div id="finRepeticao" class="card hidden">
+        <p id="finPendente"></p>
+        <button class="btn-primary" id="finRepetir">Verificar sem duplicar</button>
+      </div>
+      <fieldset id="finPainel" class="hidden">
+        <div class="periods" role="group" aria-label="Financeiro">
+          <button id="finAbaDre" aria-pressed="true" class="on">DRE gerencial</button>
+          <button id="finAbaDespesas" aria-pressed="false">Despesas</button>
+        </div>
+        <div class="card">
+          <div id="finPeriodo" class="periods" role="group" aria-label="Período financeiro">
+            <button id="finHoje">Hoje</button>
+            <button id="finSete">7 dias</button>
+            <button id="finMes">Mês atual</button>
+          </div>
+          <details id="finDatas">
+            <summary id="finIntervalo">Escolher datas</summary>
+            <div class="fin-dupla">
+              <div><label for="finDe">De</label><input id="finDe" type="date" /></div>
+              <div><label for="finAte">Até</label><input id="finAte" type="date" /></div>
+            </div>
+            <button class="btn-sm" id="finAplicar">Aplicar período</button>
+            <p class="muted fin-nota">Até 93 dias, incluindo as duas datas, no horário de Brasília.</p>
+          </details>
+          <label for="finLoja">Visão</label>
+          <select id="finLoja"></select>
+        </div>
+
+        <div id="finDre">
+          <div class="card">
+            <h3 id="finTitulo"></h3>
+            <div class="muted">Lucro líquido estimado</div>
+            <div id="finLucro"></div>
+            <p class="muted" id="finMargem"></p>
+            <div id="finTotais"></div>
+            <p class="muted" id="finRateio"></p>
+            <button class="link" id="finIrDespesas">Ver e lançar despesas →</button>
+          </div>
+          <div id="finPendencias" class="card hidden">
+            <h3 class="cf-alerta">Custos pendentes</h3>
+            <div id="finOrientacao"></div>
+            <button class="link hidden" id="finAbrirFicha">Abrir fichas técnicas →</button>
+            <details>
+              <summary id="finPendentesTitulo">Produtos com custo pendente</summary>
+              <div id="finPendentesLista"></div>
+            </details>
+          </div>
+          <div id="finComparacao" class="card">
+            <h3>Resultado por loja</h3>
+            <div id="finLojas"></div>
+          </div>
+          <div class="card">
+            <h3>DRE gerencial estimada</h3>
+            <div id="finDemonstrativo"></div>
+            <p class="muted fin-nota">As despesas entram pela data de competência informada. Confira se faltam lançamentos e se os caixas enviaram todas as vendas e movimentações.</p>
+            <button class="link" id="finCaixas">Conferir sincronização dos caixas →</button>
+          </div>
+        </div>
+
+        <div id="finDespesas" class="hidden">
+          <details class="card" id="finNovo">
+            <summary>+ Lançar despesa</summary>
+            <p class="muted">Evite lançar novamente custos de ingredientes ou extras já incluídos nas fichas técnicas.</p>
+            <label for="finDestino">Quem assume a despesa?</label>
+            <select id="finDestino"></select>
+            <p class="muted fin-nota">Uma despesa da rede entra apenas no consolidado. Não há rateio automático entre lojas.</p>
+            <label for="finCategoria">Categoria</label>
+            <select id="finCategoria"></select>
+            <label for="finDescricao">Descrição</label>
+            <input id="finDescricao" autocomplete="off" minlength="3" maxlength="140" />
+            <div class="fin-dupla fin-nota">
+              <div><label for="finDia">Competência</label><input id="finDia" type="date" min="2000-01-01" /></div>
+              <div><label for="finValor">Valor (R$)</label><input id="finValor" inputmode="decimal" placeholder="0,00" autocomplete="off" /></div>
+            </div>
+            <p id="finPrevia" class="fin-nota" aria-live="polite"></p>
+            <button class="btn-primary" id="finSalvar" disabled>Registrar despesa</button>
+          </details>
+          <div id="finCancelamento" class="card hidden">
+            <h3>Cancelar despesa</h3>
+            <p id="finResumoCancelar" class="fin-nota"></p>
+            <label for="finMotivo">Motivo do cancelamento (3 a 140 caracteres)</label>
+            <input id="finMotivo" autocomplete="off" minlength="3" maxlength="140" />
+            <button class="btn-primary" id="finCancelar" disabled>Confirmar cancelamento</button>
+            <button class="link" id="finManter">Manter despesa</button>
+          </div>
+        </div>
+        <details class="card" id="finCategorias">
+          <summary id="finCatTitulo">Despesas por categoria</summary>
+          <div id="finPorCategoria"></div>
+        </details>
+        <div id="finHistorico" class="card hidden">
+          <h3>Despesas do período</h3>
+          <p class="muted">Para corrigir um valor, cancele a despesa e registre a correta. Os cancelamentos ficam no histórico e saem dos totais.</p>
+          <div id="finListaDespesas"></div>
+        </div>
+      </fieldset>
     </div>
 
     <!-- ABA: PRODUÇÃO -->
@@ -2033,6 +2203,334 @@ $('ctLoja').onchange = $('ctProduto').onchange = resultadosCt;
 $('ctPorLoja').onclick = ()=>{porLojaCt=true;resultadosCt();};
 $('ctPorProduto').onclick = ()=>{porLojaCt=false;resultadosCt();};
 
+// ---- Financeiro do proprietário ----
+let donoFinanceiro = null, financeiro = null, tentativaFin = null, cancelarFin = null;
+let periodoFin = {p_inicio:null,p_fim:null};
+const gruposFin = {OPERACIONAL:'Operacionais',TRIBUTO:'Tributos',FINANCEIRA:'Financeiras'};
+const dataFin = iso=>iso.split('-').reverse().join('/');
+const moedaFin = n=>n===null ? 'Pendente' : brl(n);
+const categoriaFin = id=>financeiro.categorias.find(c=>c.id===id);
+const diaFinValido = s=>/^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10)===s;
+function visaoFin(despesas){
+  botaoPr('finAbaDre',!despesas);
+  botaoPr('finAbaDespesas',despesas);
+  $('finDre').classList.toggle('hidden',despesas);
+  $('finDespesas').classList.toggle('hidden',!despesas);
+  $('finHistorico').classList.toggle('hidden',!despesas);
+}
+function limparFinanceiro(){
+  donoFinanceiro = financeiro = tentativaFin = cancelarFin = null;
+  periodoFin = {p_inicio:null,p_fim:null};
+  for(const id of ['abrirFinanceiro','finPainel','finRepeticao','finCancelamento']) $(id).classList.add('hidden');
+  for(const id of ['finLoja','finTotais','finLojas','finDemonstrativo','finPorCategoria','finPendentesLista',
+                   'finOrientacao','finDestino','finCategoria','finListaDespesas']) $(id).innerHTML = '';
+  for(const id of ['finIntervalo','finTitulo','finLucro','finMargem','finRateio','finCatTitulo','finPendentesTitulo',
+                   'finPendente','finPrevia','finResumoCancelar']) $(id).textContent = '';
+  for(const id of ['finLoja','finDe','finAte','finDia','finDestino','finCategoria','finValor','finDescricao','finMotivo']) $(id).value = '';
+  for(const id of ['finNovo','finCategorias','finDatas']) $(id).open = false;
+  $('finAtualizar').textContent = 'Atualizar';
+  $('finAtualizar').disabled = $('finRepetir').disabled = $('finPainel').disabled = false;
+  avisoPr('finErro');
+  avisoPr('finStatus');
+  visaoFin(false);
+}
+function financeiroValido(d){
+  const id = x=>typeof x==='string' && !!x;
+  const centavos = x=>x===null || Number.isSafeInteger(x);
+  if(d.perfil!=='DONO' || d.usuarioId!==donoFinanceiro.usuarioId || d.redeId!==donoFinanceiro.redeId ||
+     ![d.inicio,d.fim,d.hoje].every(diaFinValido) || d.inicio>d.fim || d.fim>d.hoje ||
+     (periodoFin.p_inicio && (d.inicio!==periodoFin.p_inicio || d.fim!==periodoFin.p_fim)) ||
+     !Array.isArray(d.lojas) || !d.lojas.every(l=>id(l?.id) && id(l.nome) && typeof l.ativa==='boolean') ||
+     !Array.isArray(d.categorias) || !d.categorias.every(c=>id(c?.id) && id(c.nome) && Object.hasOwn(gruposFin,c.grupo))) return false;
+  const categorias = new Set(d.categorias.map(c=>c.id));
+  const dre = r=>id(r?.loja) && [r.bruto,r.desconto,r.tributos,r.receitaLiquida,r.custoProducao,r.custoRevenda,
+    r.perdas,r.lucroBruto,r.operacionais,r.resultadoOperacional,r.financeiras,r.lucroLiquido,r.despesasTotal,r.despesasRede].every(centavos) &&
+    (r.margem===null || Number.isFinite(r.margem)) && Array.isArray(r.porCategoria) &&
+    r.porCategoria.every(c=>categorias.has(c?.categoria) && centavos(c.valor));
+  return d.rede?.lojaId===null && dre(d.rede) && Array.isArray(d.porLoja) && d.porLoja.every(r=>id(r?.lojaId) && dre(r)) &&
+    Array.isArray(d.pendencias) && d.pendencias.every(p=>id(p?.lojaId) && id(p.produtoId) && id(p.produto) && id(p.unidade) &&
+      ['FICHA','REVENDA'].includes(p.tipo) && Number.isFinite(p.quantidade)) &&
+    Array.isArray(d.despesas) && d.despesas.every(e=>id(e?.id) && (e.lojaId===null || id(e.lojaId)) && diaFinValido(e.dia) &&
+      categorias.has(e.categoria) && id(e.descricao) && Number.isSafeInteger(e.valor) && e.valor>0 && typeof e.cancelada==='boolean');
+}
+function margemFin(r){
+  if(r.receitaLiquida!==null && r.receitaLiquida<=0) return 'Margem não aplicável';
+  if(r.lucroLiquido===null || r.margem===null || r.receitaLiquida===null) return 'Margem pendente';
+  return 'Margem de '+r.margem.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+}
+function linhaFin(rotulo,valor,tipo=''){
+  const n = tipo==='deduzir' && valor!==null && valor!==0 ? -valor : valor;
+  return `<div class="fin-linha ${tipo}"><span>${textoHtml(rotulo)}</span><span>${moedaFin(n)}</span></div>`;
+}
+function renderDreFin(r){
+  $('finTitulo').textContent = r.lojaId ? r.loja : 'Rede consolidada';
+  $('finLucro').textContent = moedaFin(r.lucroLiquido);
+  $('finLucro').className = r.lucroLiquido===null ? '' : r.lucroLiquido<0 ? 'negativo' : 'positivo';
+  $('finMargem').textContent = margemFin(r);
+  $('finTotais').innerHTML = linhaFin('Receita líquida',r.receitaLiquida)+linhaFin('Despesas lançadas',r.despesasTotal);
+  $('finRateio').textContent = r.lojaId ? 'Despesas centrais ficam apenas no consolidado. Não há rateio entre lojas.' :
+    'Despesas centrais incluídas · '+moedaFin(r.despesasRede)+'. Sem rateio entre lojas.';
+  $('finDemonstrativo').innerHTML = [
+    ['Vendas brutas aprovadas',r.bruto],['Descontos',r.desconto,'deduzir'],['Tributos sobre vendas',r.tributos,'deduzir'],
+    ['Receita líquida',r.receitaLiquida,'total'],['Custo dos produtos próprios vendidos',r.custoProducao,'deduzir'],
+    ['Custo dos itens de revenda',r.custoRevenda,'deduzir'],['Desperdício',r.perdas,'deduzir'],['Lucro bruto',r.lucroBruto,'total'],
+    ['Despesas operacionais',r.operacionais,'deduzir'],['Resultado operacional',r.resultadoOperacional,'total'],
+    ['Despesas financeiras',r.financeiras,'deduzir'],['Lucro líquido estimado',r.lucroLiquido,'total']
+  ].map(l=>linhaFin(...l)).join('');
+  $('finComparacao').classList.toggle('hidden',!!r.lojaId);
+  $('finLojas').innerHTML = financeiro.porLoja.map((l,i)=>`
+    <button class="fin-linha" data-loja="${i}"><span>${textoHtml(l.loja)}<span class="muted">${margemFin(l)}</span></span>
+      <span class="${l.lucroLiquido===null?'cf-alerta':l.lucroLiquido<0?'cf-falta':''}">${moedaFin(l.lucroLiquido)} ›</span></button>`
+  ).join('') || '<p class="muted">Nenhuma loja neste período.</p>';
+  const pendencias = financeiro.pendencias.filter(p=>!r.lojaId || r.lojaId===p.lojaId);
+  const ficha = pendencias.some(p=>p.tipo==='FICHA');
+  const revenda = pendencias.some(p=>p.tipo==='REVENDA' && p.produtoId!=='sem-item');
+  const semItem = pendencias.some(p=>p.produtoId==='sem-item');
+  $('finPendencias').classList.toggle('hidden',!pendencias.length && r.lucroLiquido!==null);
+  $('finAbrirFicha').classList.toggle('hidden',!ficha);
+  $('finOrientacao').innerHTML =
+    (ficha ? '<p class="fin-nota">Na produção, complete as fichas técnicas dos produtos abaixo.</p>' : '')+
+    (revenda ? '<p class="fin-nota">Para revenda, informe o preço de custo em Estoque no caixa Windows.</p>' : '')+
+    (semItem ? '<p class="fin-nota">Confira em Vendas os cupons sem produto identificado.</p>' : '')+
+    '<p class="muted fin-nota">Novos custos valem para os próximos registros. Movimentos antigos sem custo deixam o lucro do período pendente.</p>';
+  $('finPendentesTitulo').textContent = `Pendências de custo (${pendencias.length})`;
+  $('finPendentesLista').innerHTML = pendencias.map(p=>`<div class="fin-item">
+    <h4>${textoHtml(p.produto)} · ${textoHtml(quantiaPr(p.quantidade,p.unidade))}</h4>
+    <p class="muted">${textoHtml(p.loja)} · ${p.tipo==='FICHA'?'Ficha técnica':'Revenda'}</p>
+  </div>`).join('');
+}
+function renderFiltroFin(){
+  if(!financeiro) return;
+  const r = financeiro.porLoja.find(x=>x.lojaId===$('finLoja').value) || financeiro.rede;
+  renderDreFin(r);
+  $('finCatTitulo').textContent = 'Despesas por categoria · '+moedaFin(r.despesasTotal);
+  $('finPorCategoria').innerHTML = r.porCategoria.map(c=>{
+    const categoria = categoriaFin(c.categoria);
+    return linhaFin(categoria.nome+' · '+gruposFin[categoria.grupo],c.valor);
+  }).join('') || '<p class="muted">Nenhuma despesa ativa neste período.</p>';
+  $('finListaDespesas').innerHTML = financeiro.despesas.map((e,i)=>{
+    if(r.lojaId && e.lojaId!==r.lojaId) return '';
+    return `<div class="fin-item">
+      <div class="fin-linha"><h4>${textoHtml(e.descricao)}</h4><strong>${brl(e.valor)}</strong></div>
+      <p>${dataFin(e.dia)} · ${textoHtml(e.loja)}</p>
+      <p class="muted">${textoHtml(categoriaFin(e.categoria).nome)} · ${textoHtml(e.autor)} · ${dataCaixa(e.criadoEm)}</p>
+      ${e.cancelada ? `<p class="cf-falta fin-nota">Cancelada por ${textoHtml(e.canceladaPor)} · ${dataCaixa(e.canceladaEm)}</p>
+        <p class="muted">Motivo · ${textoHtml(e.motivo)}</p>` : `<button class="link" data-cancelar="${i}">Cancelar despesa</button>`}
+    </div>`;
+  }).join('') || '<p class="muted fin-nota">Nenhuma despesa para esta seleção.</p>';
+  if(!$('finDescricao').value && !$('finValor').value){
+    $('finDestino').value = financeiro.lojas.some(l=>l.ativa && l.id===r.lojaId) ? 'loja:'+r.lojaId : '';
+  }
+  fecharCancelamentoFin();
+  previaFin();
+}
+function renderFinanceiro(d){
+  financeiro = d;
+  periodoFin = {p_inicio:d.inicio,p_fim:d.fim};
+  $('finDe').max = $('finAte').max = $('finDia').max = d.hoje;
+  $('finDe').value = d.inicio;
+  $('finAte').value = d.fim;
+  $('finIntervalo').textContent = dataFin(d.inicio)+' a '+dataFin(d.fim)+' · Alterar';
+  botaoPr('finHoje',d.inicio===d.hoje && d.fim===d.hoje);
+  const mes = d.fim===d.hoje && d.inicio===d.hoje.slice(0,8)+'01' && d.inicio!==d.fim;
+  botaoPr('finSete',!mes && d.fim===d.hoje && Date.parse(d.fim)-Date.parse(d.inicio)===6*86400000);
+  botaoPr('finMes',mes);
+  const loja = $('finLoja').value, destino = $('finDestino').value, categoria = $('finCategoria').value;
+  $('finLoja').innerHTML = opcoesPr(d.porLoja.map(r=>({id:r.lojaId,nome:r.loja})),l=>l.nome,'Rede consolidada');
+  $('finLoja').value = d.porLoja.some(r=>r.lojaId===loja) ? loja : '';
+  const destinos = [{id:'rede',nome:'Rede · despesa central'},...d.lojas.filter(l=>l.ativa).map(l=>({id:'loja:'+l.id,nome:l.nome}))];
+  $('finDestino').innerHTML = opcoesPr(destinos,l=>l.nome,'Escolha a loja ou a rede');
+  $('finDestino').value = destinos.some(l=>l.id===destino) ? destino : '';
+  $('finCategoria').innerHTML = opcoesPr(d.categorias,c=>c.nome+' · '+gruposFin[c.grupo],'Selecione a categoria');
+  $('finCategoria').value = categoriaFin(categoria) ? categoria : '';
+  if(!$('finDia').value) $('finDia').value = d.hoje;
+  renderFiltroFin();
+  $('finPainel').classList.remove('hidden');
+}
+
+const textoFin = s=>s.trim().replace(/\s+/g,' ');
+const textoFinValido = s=>[...s].length>=3 && [...s].length<=140;
+function previaFin(){
+  $('finSalvar').disabled = true;
+  if(!financeiro) return;
+  const destino = $('finDestino').value;
+  const loja = financeiro.lojas.find(l=>l.ativa && 'loja:'+l.id===destino);
+  const categoria = categoriaFin($('finCategoria').value);
+  const descricao = textoFin($('finDescricao').value);
+  const dia = $('finDia').value;
+  const entrada = $('finValor').value.trim();
+  const valor = inteiroCt(/^\d{1,3}(\.\d{3})+,\d{1,2}$/.test(entrada) ? entrada.replace(/\./g,'') : entrada,2);
+  let erro = '';
+  if(!loja && destino!=='rede') erro = 'Selecione uma loja ativa ou a rede.';
+  else if(!categoria) erro = 'Escolha uma categoria.';
+  else if(!textoFinValido(descricao)) erro = 'Escreva uma descrição de 3 a 140 caracteres.';
+  else if(!diaFinValido(dia) || dia<'2000-01-01' || dia>financeiro.hoje) erro = 'Use uma data entre 01/01/2000 e hoje.';
+  else if(!valor || valor>100000000) erro = 'Informe de R$ 0,01 a R$ 1.000.000,00, com até duas casas decimais.';
+  if(erro){
+    $('finPrevia').textContent = descricao || entrada ? erro : '';
+    return;
+  }
+  const resumo = `${loja?.nome || 'Rede'} · ${categoria.nome} · ${dataFin(dia)} · ${brl(valor)}`;
+  const fora = dia<financeiro.inicio || dia>financeiro.fim || ($('finLoja').value && $('finLoja').value!==loja?.id);
+  $('finPrevia').textContent = resumo+(fora ? '. Após a gravação, os filtros vão mostrar esta despesa.' : '');
+  $('finSalvar').disabled = false;
+  return {dados:{lojaId:loja?.id || null,dia,categoria:categoria.id,descricao,valor},resumo};
+}
+function fecharCancelamentoFin(){
+  cancelarFin = null;
+  $('finCancelamento').classList.add('hidden');
+  $('finMotivo').value = $('finResumoCancelar').textContent = '';
+  $('finCancelar').disabled = true;
+}
+function solicitarDespesaFin(acao){
+  if(!donoFinanceiro || !financeiro || somenteProducao || tentativaFin || $('finPainel').disabled || $('finPainel').classList.contains('hidden') ||
+     !$('tab-financeiro').classList.contains('on') || $('finDespesas').classList.contains('hidden')) return;
+  let dados, resumo;
+  if(acao==='LANCAR'){
+    const lancamento = previaFin();
+    if(!lancamento) return;
+    dados = lancamento.dados;
+    resumo = lancamento.resumo+' · '+dados.descricao;
+    if(!confirm('Registrar esta despesa?\n\n'+resumo)) return;
+  }else{
+    const motivo = textoFin($('finMotivo').value);
+    if(!cancelarFin || cancelarFin.cancelada || !textoFinValido(motivo)) return;
+    dados = {id:cancelarFin.id,motivo};
+    resumo = $('finResumoCancelar').textContent+' · '+motivo;
+    if(!confirm('Cancelar esta despesa? O registro ficará no histórico.\n\n'+resumo)) return;
+  }
+  tentativaFin = {p_acao:acao,p_operacao:crypto.randomUUID(),p_dados:dados};
+  $('finPendente').textContent = (acao==='LANCAR'?'Lançamento · ':'Cancelamento · ')+resumo;
+  return executarFinanceiro(true);
+}
+async function gravarDespesaFin(sessao){
+  const pedido = tentativaFin, dados = pedido.p_dados, lancar = pedido.p_acao==='LANCAR';
+  const res = await rpcPr('salvar_despesa',pedido);
+  if(sessao!==creds || acessoRevogadoPr(res.error)) return false;
+  const erros = {
+    invalid_payload:'Confira os campos da despesa.',
+    invalid_period:'Confira a data da despesa. Não é possível lançar no futuro.',
+    invalid_category:'Categoria indisponível. Escolha outra categoria.',
+    store_not_found:'A loja não está disponível. Confira a seleção.',
+    expense_not_found:'A despesa não foi encontrada.',
+    already_cancelled:'A despesa já foi cancelada.',
+    operation_conflict:'Conflito no lançamento. Confira o histórico antes de continuar.'
+  };
+  const erro = Object.hasOwn(erros,res.error) ? erros[res.error] : '';
+  if(!erro && (res.error || res.success!==true || res.acao!==pedido.p_acao || res.operacao!==pedido.p_operacao ||
+      res.id!==(lancar ? pedido.p_operacao : dados.id))){
+    // O servidor pode ter gravado. Só reenviar a operação original, inclusive o UUID.
+    $('finRepeticao').classList.remove('hidden');
+    avisoPr('finErro','Sem confirmação do servidor. Verifique a operação antes de continuar.');
+    return false;
+  }
+  tentativaFin = null;
+  $('finRepeticao').classList.add('hidden');
+  $('finPendente').textContent = '';
+  if(erro){
+    avisoPr('finErro',erro);
+    return !['invalid_payload','invalid_period'].includes(res.error);
+  }
+  if(lancar){
+    const local = financeiro.lojas.find(l=>l.id===dados.lojaId)?.nome || 'Rede';
+    if(dados.dia<financeiro.inicio || dados.dia>financeiro.fim)
+      periodoFin = {p_inicio:dados.dia,p_fim:dados.dia};
+    if($('finLoja').value && $('finLoja').value!==dados.lojaId) $('finLoja').value = dados.lojaId || '';
+    $('finDescricao').value = $('finValor').value = $('finCategoria').value = '';
+    $('finDia').value = financeiro.hoje;
+    $('finNovo').open = false;
+    avisoPr('finStatus',`Despesa de ${brl(dados.valor)} registrada · ${local} · ${dataFin(dados.dia)}.`,true);
+  }else{
+    fecharCancelamentoFin();
+    avisoPr('finStatus','Despesa cancelada. O motivo ficou registrado no histórico.',true);
+  }
+  return true;
+}
+async function executarFinanceiro(gravar=false){
+  if(!donoFinanceiro || somenteProducao || !creds.email || $('finRepetir').disabled ||
+     !$('tab-financeiro').classList.contains('on') || gravar!==!!tentativaFin) return;
+  const sessao = creds;
+  $('finPainel').disabled = $('finAtualizar').disabled = $('finRepetir').disabled = true;
+  $('finAtualizar').textContent = 'Aguarde…';
+  avisoPr('finErro');
+  avisoPr('finStatus');
+  try{
+    if(gravar && !await gravarDespesaFin(sessao)) return;
+    if(sessao!==creds) return;
+    const d = await rpcPr('get_financeiro',periodoFin);
+    if(sessao!==creds || acessoRevogadoPr(d.error)) return;
+    if(d.error || !financeiroValido(d)){
+      $('finPainel').classList.add('hidden');
+      if(d.error==='invalid_period') periodoFin = {p_inicio:null,p_fim:null};
+      avisoPr('finErro','Não foi possível carregar o demonstrativo. Tente atualizar novamente.');
+      return;
+    }
+    renderFinanceiro(d);
+  }finally{
+    if(sessao===creds){
+      $('finPainel').disabled = $('finAtualizar').disabled = !!tentativaFin;
+      $('finRepetir').disabled = false;
+      $('finAtualizar').textContent = 'Atualizar';
+      if(gravar && $('tab-financeiro').classList.contains('on')) window.scrollTo?.(0,0);
+    }
+  }
+}
+function aplicarPeriodoFin(inicio,fim){
+  if(!financeiro || $('finPainel').disabled) return;
+  if(!diaFinValido(inicio) || !diaFinValido(fim) || inicio>fim || fim>financeiro.hoje ||
+     fim<'1900-01-01' || Date.parse(fim)-Date.parse(inicio)>92*86400000){
+    avisoPr('finStatus');
+    avisoPr('finErro','Escolha um intervalo de 1 a 93 dias, sem datas futuras.');
+    return;
+  }
+  periodoFin = {p_inicio:inicio,p_fim:fim};
+  $('finDatas').open = false;
+  return executarFinanceiro();
+}
+$('abrirFinanceiro').onclick = ()=>{ window.scrollTo?.(0,0); return abrirAba('financeiro'); };
+$('finVoltar').onclick = ()=>abrirAba('dashboard');
+$('finAtualizar').onclick = ()=>executarFinanceiro();
+$('finAbaDre').onclick = ()=>visaoFin(false);
+$('finAbaDespesas').onclick = ()=>visaoFin(true);
+$('finIrDespesas').onclick = ()=>{ visaoFin(true); $('finNovo').open = true; $('finDestino').focus(); };
+$('finCaixas').onclick = ()=>abrirAba('caixas');
+$('finAbrirFicha').onclick = async ()=>{
+  const sessao = creds;
+  if(!donoFinanceiro || $('prPainel').disabled) return;
+  await abrirAba('producao');
+  if(sessao!==creds || producao?.perfil!=='DONO' || !$('tab-producao').classList.contains('on')) return;
+  if(secaoProducao!=='Custos') await secaoPr('Custos');
+  if(sessao===creds && donoCt()){ visaoCt('Ficha'); $('ctProdutoFicha').focus(); }
+};
+$('finHoje').onclick = ()=>aplicarPeriodoFin(financeiro.hoje,financeiro.hoje);
+$('finSete').onclick = ()=>aplicarPeriodoFin(new Date(Date.parse(financeiro.hoje)-6*86400000).toISOString().slice(0,10),financeiro.hoje);
+$('finMes').onclick = ()=>aplicarPeriodoFin(financeiro.hoje.slice(0,8)+'01',financeiro.hoje);
+$('finAplicar').onclick = ()=>aplicarPeriodoFin($('finDe').value,$('finAte').value);
+$('finLoja').onchange = ()=>{ avisoPr('finStatus'); avisoPr('finErro'); renderFiltroFin(); };
+$('finLojas').onclick = e=>{
+  const loja = financeiro?.porLoja[e.target.dataset.loja];
+  if(!loja) return;
+  $('finLoja').value = loja.lojaId;
+  $('finLoja').onchange();
+  $('finLoja').focus();
+};
+$('finDestino').onchange = $('finCategoria').onchange = $('finDia').onchange =
+  $('finDescricao').oninput = $('finValor').oninput = previaFin;
+$('finListaDespesas').onclick = e=>{
+  const despesa = financeiro?.despesas[e.target.dataset.cancelar];
+  if(!despesa || despesa.cancelada || $('finPainel').disabled) return;
+  fecharCancelamentoFin();
+  cancelarFin = despesa;
+  $('finResumoCancelar').textContent = `${despesa.descricao} · ${despesa.loja} · ${dataFin(despesa.dia)} · ${brl(despesa.valor)}`;
+  $('finCancelamento').classList.remove('hidden');
+  $('finMotivo').focus();
+};
+$('finMotivo').oninput = ()=>{ $('finCancelar').disabled = !textoFinValido(textoFin($('finMotivo').value)); };
+$('finManter').onclick = fecharCancelamentoFin;
+$('finSalvar').onclick = ()=>solicitarDespesaFin('LANCAR');
+$('finCancelar').onclick = ()=>solicitarDespesaFin('CANCELAR');
+$('finRepetir').onclick = ()=>executarFinanceiro(true);
+
 // ---- Estoque ----
 function preencherSeletorLojas(id='estqLoja'){
   const sel = $(id);
@@ -2343,6 +2841,10 @@ $('entrarBtn').onclick = async ()=>{
       consultarProducao(diaBrasilia()).then(d=>{
         if(sessao!==creds) return;
         if(d.perfil==='DONO' || d.error==='origin_not_found') $('abaProducao').classList.remove('hidden');
+        if(!d.error && d.perfil==='DONO' && typeof d.usuarioId==='string' && d.usuarioId && typeof d.redeId==='string' && d.redeId){
+          donoFinanceiro = {usuarioId:d.usuarioId,redeId:d.redeId};
+          $('abrirFinanceiro').classList.remove('hidden');
+        }
       });
     }else{
       const d = await consultarProducao(diaBrasilia());
@@ -2363,6 +2865,7 @@ $('entrarBtn').onclick = async ()=>{
     somenteProducao = false;
     $('abasRede').classList.remove('hidden');
     limparProducao();
+    limparFinanceiro();
     $('loginErr').textContent = e.message; $('loginErr').classList.remove('hidden');
   }finally{
     $('entrarBtn').disabled = false; $('entrarBtn').textContent = "Entrar";
@@ -2372,6 +2875,7 @@ $('entrarBtn').onclick = async ()=>{
 $('sairBtn').onclick = ()=>{
   somenteProducao = false;
   limparProducao();
+  limparFinanceiro();
   $('abasRede').classList.remove('hidden');
   abrirAba('dashboard');
   leituraCaixas?.abort();
@@ -2709,11 +3213,14 @@ function fmtQtd(n){
 function abrirAba(nome,atualizar=true){
   if(somenteProducao && nome!=='producao') return;
   if(nome==='producao' && !somenteProducao && $('abaProducao').classList.contains('hidden')) return;
-  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===nome));
+  if(nome==='financeiro' && !donoFinanceiro) return;
+  const principal = nome==='financeiro' ? 'dashboard' : nome;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('on',b.dataset.tab===principal));
   document.querySelectorAll('.tab-pane').forEach(p=>p.classList.remove('on'));
   $('tab-'+nome).classList.add('on');
   if(nome!=='producao') $('prSenha').value = '';
   if(!atualizar) return;
+  if(nome==='financeiro') return executarFinanceiro();
   if(nome==='producao') return executarPr();
   if(nome==='caixas') return carregarCaixas();
   if(nome==='estoque' && lojasList.length) preencherSeletorLojas();

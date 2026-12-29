@@ -1,8 +1,8 @@
 {
-    "notes":  "O dono pode cadastrar ingredientes e fichas técnicas, estimar o consumo pelas fornadas e conferir custo, perdas, lucro bruto e margem por loja e produto.",
-    "version":  "1.1.24",
+    "notes":  "Pão por valor ou quantidade com preço unitário da loja. No painel do dono, registre despesas e consulte a DRE gerencial estimada de cada loja ou da rede.",
+    "version":  "1.1.25",
     "url":  "https://raw.githubusercontent.com/azelfo/pdv-padaria/main/PdvPadaria/Output/Setup_PadariaVenancio.exe",
-    "sha256":  "1c6272fd486fa0c50116a41c070106eb4fc2375e5a93b24f927bf82acf64ca2b",
-    "fullUrl":  "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.24/Setup_PadariaVenancio_Completo.exe",
-    "fullSha256":  "534f81b196a8f041306d78c5a55acdb9a30484974a2874e4ef60d0c390295d8a"
+    "sha256":  "ac4fe624c23c0e5dafe118d63603231c3dd81be5c76a90584d26ec17bbd37a31",
+    "fullUrl":  "https://github.com/azelfo/pdv-padaria/releases/download/v1.1.25/Setup_PadariaVenancio_Completo.exe",
+    "fullSha256":  "e1cb55bbf48d3f8ee0ab49af9626269a8b5e6024c9a20b582a3cbea1aba2fa1f"
 }

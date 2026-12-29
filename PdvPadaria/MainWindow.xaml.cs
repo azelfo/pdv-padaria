@@ -117,6 +117,7 @@ namespace PdvPadaria
                 ProducaoEquipe.Visibility = Visibility.Visible;
                 ConferenciaTab.Visibility = Visibility.Visible;
                 CustosTab.Visibility = Visibility.Visible;
+                FinanceiroTab.Visibility = Visibility.Visible;
             }
 
             OperatorNameText.Text = CurrentUser.Name;
@@ -1160,119 +1161,29 @@ namespace PdvPadaria
                 CultureInfo.InvariantCulture, out value) && !double.IsNaN(value) && !double.IsInfinity(value);
         }
 
-        public class Bracket
-        {
-            [Newtonsoft.Json.JsonProperty("ate")]
-            public int Ate { get; set; }
-            [Newtonsoft.Json.JsonProperty("qtd")]
-            public int Qtd { get; set; }
-        }
-
-        private static int CalcularQuantidadePaes(int valorCentavos, List<Bracket> brackets, int priceUnit)
-        {
-            if (brackets == null || brackets.Count == 0)
-            {
-                return priceUnit > 0 ? valorCentavos / priceUnit : 0;
-            }
-
-            // Descarta faixas inválidas (Ate <= 0) que causariam divisão por zero ou laço infinito
-            var sorted = brackets.Where(b => b.Ate > 0).OrderBy(b => b.Ate).ToList();
-            if (sorted.Count == 0)
-            {
-                return priceUnit > 0 ? valorCentavos / priceUnit : 0;
-            }
-
-            int total = 0;
-            int valorRestante = valorCentavos;
-
-            while (valorRestante >= sorted[0].Ate)
-            {
-                Bracket? melhorFaixa = null;
-                for (int i = sorted.Count - 1; i >= 0; i--)
-                {
-                    if (valorRestante >= sorted[i].Ate)
-                    {
-                        melhorFaixa = sorted[i];
-                        break;
-                    }
-                }
-
-                if (melhorFaixa != null)
-                {
-                    int mult = valorRestante / melhorFaixa.Ate;
-                    total += mult * melhorFaixa.Qtd;
-                    valorRestante %= melhorFaixa.Ate;
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            if (priceUnit > 0 && valorRestante >= priceUnit)
-            {
-                total += valorRestante / priceUnit;
-            }
-
-            return total;
-        }
-
         private async void PromptPaoFrances(Product bread)
         {
-            int priceUnit = 50;
-            string bracketsJson = string.Empty;
+            BreadConfig? config;
+            BreadPricing preco;
+            List<Product> paes;
             try
             {
                 var connection = App.Database.GetConnection();
-                // Filtra pela loja e por ativo: sem isso o FirstOrDefault pegava qualquer
-                // linha da tabela — inclusive a semente local antiga — e o pão podia sair
-                // com a faixa de preço errada.
-                string storeIdPao = _escopo.Sessao.LojaId;
-                var breadConfig = await connection.Table<BreadConfig>()
-                    .Where(b => b.StoreId == storeIdPao && b.Active == true)
+                string loja = _escopo.Sessao.LojaId;
+                config = await connection.Table<BreadConfig>()
+                    .Where(b => b.StoreId == loja && b.Active)
                     .FirstOrDefaultAsync();
-                if (breadConfig != null)
-                {
-                    priceUnit = breadConfig.PriceUnit;
-                    bracketsJson = breadConfig.Brackets;
-                }
+                preco = new BreadPricing(config?.Brackets);
+
+                var lista = await connection.Table<Product>().Where(p => p.Type == "PAO_FRANCES" && p.Active).ToListAsync();
+                paes = lista.Where(p => ProdutoDisponivel(p, _escopo.Sessao)).OrderBy(p => p.Name).ToList();
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[BreadConfig Read Error]: {ex.Message}");
-            }
-
-            var brackets = string.IsNullOrEmpty(bracketsJson) 
-                ? new List<Bracket>() 
-                : Newtonsoft.Json.JsonConvert.DeserializeObject<List<Bracket>>(bracketsJson) ?? new List<Bracket>();
-
-            var inputWindow = new Window
-            {
-                Title = "Lançar Pão por Valor",
-                Width = 460,
-                Height = 390,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
-                WindowStyle = WindowStyle.ToolWindow,
-                Background = AppColors.Surface,
-                Foreground = AppColors.TextPrimary
-            };
-
-            var stack = new StackPanel { Margin = new Thickness(25) };
-
-            // Os botões de variação são montados a partir dos pães REALMENTE cadastrados.
-            // Antes eram dois botões fixos no código ("Pão Carioca" / "Pão Massa Fina") com
-            // ids chumbados, então um terceiro pão cadastrado nunca apareceria aqui.
-            List<Product> paes;
-            try
-            {
-                var conn = App.Database.GetConnection();
-                var lista = await conn.Table<Product>().Where(p => p.Type == "PAO_FRANCES" && p.Active).ToListAsync();
-                paes = lista.Where(p => ProdutoDisponivel(p, _escopo.Sessao)).OrderBy(p => p.Name).ToList();
-            }
-            catch
-            {
-                paes = new List<Product>();
+                MessageBox.Show("Não foi possível ler os preços do pão desta loja. Confira o cadastro e tente novamente.",
+                    "Pão", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
             }
             var paoSelecionado = paes.FirstOrDefault(p => p.Id == bread.Id);
             if (paoSelecionado == null)
@@ -1282,17 +1193,96 @@ namespace PdvPadaria
                 return;
             }
 
+            var inputWindow = new Window
+            {
+                Title = "Lançar pão",
+                Width = 490,
+                SizeToContent = SizeToContent.Height,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Owner = this,
+                WindowStyle = WindowStyle.ToolWindow,
+                Background = AppColors.Surface,
+                Foreground = AppColors.TextPrimary
+            };
+            var stack = new StackPanel { Margin = new Thickness(24) };
             var variationLabel = new TextBlock
             {
-                Text = paes.Count > 1 ? "Selecione o pão (ou tecle F1, F2...):" : "Pão:",
+                Text = paes.Count > 1 ? "Escolha o pão com F1, F2… ou clique abaixo" : "Pão selecionado",
                 Margin = new Thickness(0, 0, 0, 10),
                 Foreground = AppColors.TextMuted,
                 FontSize = 15,
                 FontWeight = FontWeights.Bold
             };
 
-            var buttonsGrid = new Grid { Margin = new Thickness(0, 0, 0, 20) };
+            var buttonsGrid = new WrapPanel();
             var botoes = new List<Button>();
+            var textBox = new TextBox
+            {
+                Padding = new Thickness(10), FontSize = 22, FontWeight = FontWeights.Bold,
+                Background = AppColors.BgBase, Foreground = AppColors.TextPrimary,
+                BorderBrush = AppColors.BorderSoft, CaretBrush = AppColors.Accent
+            };
+
+            var label = new TextBlock
+            {
+                Margin = new Thickness(0, 8, 0, 14), Foreground = AppColors.TextPrimary,
+                FontSize = 17, FontWeight = FontWeights.SemiBold
+            };
+            var modos = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            var porValor = new RadioButton
+            {
+                Content = "_Valor (R$)", IsChecked = true, FontSize = 16,
+                Foreground = AppColors.TextPrimary, Margin = new Thickness(0, 0, 24, 0)
+            };
+            var porQuantidade = new RadioButton
+            {
+                Content = "_Quantidade", FontSize = 16, Foreground = AppColors.TextPrimary
+            };
+            modos.Children.Add(porValor);
+            modos.Children.Add(porQuantidade);
+            var previewLabel = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+                FontWeight = FontWeights.SemiBold, MinHeight = 42, Margin = new Thickness(0, 14, 0, 8)
+            };
+            var button = new Button
+            {
+                Content = "Adicionar ao carrinho", IsDefault = true,
+                Padding = new Thickness(12), FontSize = 16, FontWeight = FontWeights.Bold,
+                Background = AppColors.Accent, Foreground = AppColors.BgBase
+            };
+
+            int quantidade = 0, centavos = 0;
+            bool Atualizar()
+            {
+                int unitario = config?.PriceUnit ?? paoSelecionado.PriceSale;
+                bool contar = porQuantidade.IsChecked == true;
+                label.Text = unitario <= 0 ? "Preço indisponível" :
+                    BreadPricing.Dinheiro(unitario) + (preco.UsaFaixas ? " por unidade · valor com faixas" : " por unidade");
+                string? erro = preco.Calcular(textBox.Text, unitario, contar, out quantidade, out centavos);
+                bool vazio = string.IsNullOrWhiteSpace(textBox.Text) && unitario > 0;
+                previewLabel.Foreground = vazio ? AppColors.TextMuted : erro == null ? AppColors.Accent : AppColors.Danger;
+                previewLabel.FontSize = erro == null ? 20 : 15;
+                previewLabel.Text = vazio ? (contar ? "Digite a quantidade de pães." : "Digite o valor em reais.")
+                    : erro ?? BreadPricing.Resumo(quantidade, centavos);
+                button.IsEnabled = erro == null;
+                return erro == null;
+            }
+
+            void TrocarModo(object sender, RoutedEventArgs e)
+            {
+                textBox.Clear();
+                Atualizar();
+                textBox.Focus();
+            }
+            porValor.Checked += TrocarModo;
+            porQuantidade.Checked += TrocarModo;
+            textBox.TextChanged += (s, ev) => Atualizar();
+            button.Click += (s, ev) =>
+            {
+                if (Atualizar() && AddBreadProductToCart(paoSelecionado, centavos, quantidade))
+                    inputWindow.Close();
+            };
 
             void PintarSelecionado()
             {
@@ -1300,20 +1290,20 @@ namespace PdvPadaria
                 {
                     bool sel = paes[i].Id == paoSelecionado.Id;
                     botoes[i].Background = sel ? AppColors.Accent : AppColors.BorderSoft;
-                    botoes[i].Foreground = sel ? AppColors.BgBase : System.Windows.Media.Brushes.White;
+                    botoes[i].Foreground = sel ? AppColors.BgBase : AppColors.TextPrimary;
                 }
+                Atualizar();
+                textBox.Focus();
             }
 
             for (int i = 0; i < paes.Count; i++)
             {
-                if (i > 0) buttonsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-                buttonsGrid.ColumnDefinitions.Add(new ColumnDefinition());
-
                 var pao = paes[i];
                 var btn = new Button
                 {
                     // O rótulo combina com a tecla de atalho (F1, F2, F3...).
                     Content = paes.Count > 1 ? $"F{i + 1}. {pao.Name}" : pao.Name,
+                    Margin = new Thickness(0, 0, 8, 8),
                     Padding = new Thickness(15, 12, 15, 12),
                     FontSize = 16,
                     FontWeight = FontWeights.Bold,
@@ -1322,81 +1312,10 @@ namespace PdvPadaria
                 btn.Resources.Add(typeof(Border), new Style(typeof(Border)) { Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(6)) } });
                 btn.Click += (s, ev) => { paoSelecionado = pao; PintarSelecionado(); };
 
-                Grid.SetColumn(btn, i * 2);
                 buttonsGrid.Children.Add(btn);
                 botoes.Add(btn);
             }
             PintarSelecionado();
-
-            var label = new TextBlock { Text = "Digite o valor em dinheiro do pão (R$):", Margin = new Thickness(0, 0, 0, 8), Foreground = AppColors.TextMuted, FontSize = 14, FontWeight = FontWeights.SemiBold };
-            var textBox = new TextBox { Padding = new Thickness(10), FontSize = 22, FontWeight = FontWeights.Bold, Background = AppColors.BgBase, Foreground = System.Windows.Media.Brushes.White, BorderBrush = AppColors.BorderSoft };
-            
-            var previewLabel = new TextBlock 
-            { 
-                Text = "Quantidade: 0 pães", 
-                Foreground = AppColors.Accent,
-                FontWeight = FontWeights.Bold,
-                FontSize = 18,
-                Margin = new Thickness(0, 15, 0, 10),
-                HorizontalAlignment = HorizontalAlignment.Center
-            };
-
-            var button = new Button 
-            { 
-                Content = "Confirmar Lançamento", 
-                Margin = new Thickness(0, 15, 0, 0), 
-                Padding = new Thickness(12),
-                FontSize = 16,
-                Background = AppColors.Accent,
-                Foreground = AppColors.BgBase,
-                FontWeight = FontWeights.Bold
-            };
-
-            textBox.TextChanged += (s, ev) => 
-            {
-                if (TryParseDouble(textBox.Text, out double val) && val > 0)
-                {
-                    int valueCents = (int)Math.Round(val * 100);
-                    int totalDePaes = CalcularQuantidadePaes(valueCents, brackets, priceUnit);
-                    previewLabel.Text = $"Quantidade: {totalDePaes} pães";
-                }
-                else
-                {
-                    previewLabel.Text = "Quantidade: 0 pães";
-                }
-            };
-
-            // Sem "async": desde que o lançamento passou a usar direto o pão selecionado,
-            // não há mais consulta ao banco aqui.
-            button.Click += (s, ev) => {
-                if (TryParseDouble(textBox.Text, out double val) && val > 0)
-                {
-                    int valueCents = (int)Math.Round(val * 100);
-                    int totalDePaes = CalcularQuantidadePaes(valueCents, brackets, priceUnit);
-
-                    if (totalDePaes <= 0)
-                    {
-                        MessageBox.Show("Valor insuficiente.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-
-                    // Usa direto o pão escolhido nos botões. Antes havia uma busca por id fixo
-                    // ("prod-pao-carioca"/"prod-pao-massa-fina"), que ignorava qualquer pão novo.
-                    if (AddBreadProductToCart(paoSelecionado, val, totalDePaes, paoSelecionado.Name))
-                        inputWindow.Close();
-                }
-                else
-                {
-                    MessageBox.Show("Digite um valor válido.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Warning);
-                }
-            };
-
-            textBox.KeyDown += (s, ev) => {
-                if (ev.Key == Key.Enter)
-                {
-                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                }
-            };
 
             // F1..F9 escolhem o pão sem tirar a mão do teclado.
             //
@@ -1417,28 +1336,29 @@ namespace PdvPadaria
                         ev.Handled = true;
                         paoSelecionado = paes[idx];
                         PintarSelecionado();
-                        textBox.Focus();
                     }
                 };
             }
 
             stack.Children.Add(variationLabel);
-            stack.Children.Add(buttonsGrid);
+            stack.Children.Add(new ScrollViewer
+            {
+                Content = buttonsGrid, MaxHeight = 130, VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+            });
             stack.Children.Add(label);
+            if (!preco.UsaFaixas) stack.Children.Add(modos);
             stack.Children.Add(textBox);
             stack.Children.Add(previewLabel);
             stack.Children.Add(button);
             inputWindow.Content = stack;
 
-            textBox.Focus();
+            inputWindow.Loaded += (s, ev) => textBox.Focus();
             inputWindow.ShowDialog();
         }
 
-        // Devolve false quando recusa por falta de estoque, para quem chama saber que a
-        // janela de lançar pão deve continuar aberta (mesmo padrão do "Valor insuficiente").
-        private bool AddBreadProductToCart(Product product, double totalValorDigitado, int quantidadePaes, string variationCode)
+        private bool AddBreadProductToCart(Product product, int centavos, int quantidadePaes)
         {
-            if (!PodeAdicionar(product)) return false;
+            if (centavos <= 0 || quantidadePaes <= 0 || !PodeAdicionar(product)) return false;
             // Único dos três caminhos de entrada no carrinho (produto normal, peso, pão) que
             // não conferia estoque nenhum: o pão entrava sempre, calado, e só era recusado na
             // hora de pagar. A revalidação de EstoqueDoCarrinhoConfereAsync ainda protege o
@@ -1447,24 +1367,25 @@ namespace PdvPadaria
             if (product.LocalStockQuantity < jaNoCarrinho + quantidadePaes)
             {
                 MessageBox.Show(
-                    $"Estoque insuficiente para '{product.Name}'.\nDisponível: {(int)product.LocalStockQuantity} UN.",
+                    $"Estoque insuficiente para '{product.Name}'.\nDisponível: {Math.Max(0, Math.Floor(product.LocalStockQuantity - jaNoCarrinho))} UN.",
                     "Sem Estoque", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
 
-            int valueCents = (int)Math.Round(totalValorDigitado * 100);
-            int priceUnit = quantidadePaes > 0 ? (int)Math.Round((double)valueCents / quantidadePaes) : product.PriceSale;
+            if (_cartItems.Sum(i => (long)i.Subtotal) + centavos > int.MaxValue)
+            {
+                MessageBox.Show("O total ultrapassa o limite da venda.", "Pão", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
 
-            string cartItemId = $"{product.Id}-{valueCents}";
-            string textDetail = $"R$ {totalValorDigitado:F2}";
-
+            // Faixas distintas podem render quantidades diferentes para o mesmo valor.
+            string cartItemId = $"{product.Id}-pao-{centavos}-{quantidadePaes}";
             var existing = _cartItems.FirstOrDefault(i => i.CartItemId == cartItemId);
             if (existing != null)
             {
                 existing.Quantity += quantidadePaes;
-                existing.Subtotal += valueCents;
-                existing.Details = $"{existing.Quantity} pães ({textDetail})";
-                
+                existing.Subtotal += centavos;
+                existing.Details = BreadPricing.Resumo((int)existing.Quantity, existing.Subtotal);
                 RedesenharCarrinho();
             }
             else
@@ -1473,13 +1394,13 @@ namespace PdvPadaria
                 {
                     CartItemId = cartItemId,
                     ProductId = product.Id,
-                    ProductName = $"{product.Name} - R$ {totalValorDigitado:F2}",
+                    ProductName = product.Name,
                     ProductType = product.Type,
                     Quantity = quantidadePaes,
-                    PriceUnit = priceUnit,
-                    Subtotal = valueCents,
-                    Variation = variationCode,
-                    Details = $"{quantidadePaes} pães calculados ({textDetail})"
+                    PriceUnit = (int)Math.Round((decimal)centavos / quantidadePaes),
+                    Subtotal = centavos,
+                    Variation = product.Name,
+                    Details = BreadPricing.Resumo(quantidadePaes, centavos)
                 });
             }
 
@@ -2389,7 +2310,7 @@ namespace PdvPadaria
             // de login.
             if (_sessaoEncerrada) return true;
             if (_encerrandoEmCurso) return false;
-            if (!PodeSairDaProducao() || !PodeSairDaConferencia() || !PodeSairDosCustos()) return false;
+            if (!PodeSairDaProducao() || !PodeSairDaConferencia() || !PodeSairDosCustos() || !PodeSairDoFinanceiro()) return false;
             _encerrandoEmCurso = true;
             IsEnabled = false;
 
@@ -4245,7 +4166,7 @@ namespace PdvPadaria
                 return;
             }
             DashStorePanel.Visibility = Visibility.Visible;
-            // Mostra o card de Lucro Bruto apenas para o DONO
+            // O resultado usa os custos na data da venda e as despesas da DRE do dono.
             DashProfitCard.Visibility = Visibility.Visible;
             DashProfitColumn.Width = new GridLength(1, GridUnitType.Star);
             if (_dashSelectorReady) return;
@@ -4317,11 +4238,6 @@ namespace PdvPadaria
                 DashSalesCountText.Text = $"{approvedCount} vendas";
                 DashAvgTicketText.Text = $"R$ {avgTicket / 100.0:F2}";
                 DashCanceledSalesText.Text = "--";
-
-                // Lucro bruto (faturamento - custo) retornado pela RPC atualizada
-                long totalCost = (long?)rede?["custo_centavos"] ?? 0;
-                long profit = totalBilling - totalCost;
-                DashProfitText.Text = $"R$ {profit / 100.0:F2}";
 
                 DashCashAmountText.Text = "--";
                 DashPixAmountText.Text = "--";
@@ -4424,13 +4340,6 @@ namespace PdvPadaria
                 DashPixAmountText.Text = $"R$ {pixTotal / 100.0:F2}";
                 DashCardAmountText.Text = $"R$ {cardTotal / 100.0:F2}";
 
-                // Lucro bruto por loja: soma (priceCost * quantity) dos itens vendidos
-                // Não temos os itens individuais nessa RPC, mas a RPC atualizada retorna custo por loja nas 'lojas'
-                // Aqui pegamos do JSON da loja selecionada; para simplificar, buscamos da lista de lojas do JSON principal
-                // Porém esta branch recebe da RPC get_vendas_loja que não retorna custo.
-                // Vamos calcular custo cruzando Product.PriceCost localmente quando possível.
-                DashProfitText.Text = "--";
-
                 // Não é possível popular produtos na loja remota sem puxar todos os itens da nuvem
                 DashTopProductsList.ItemsSource = null;
             }
@@ -4530,19 +4439,6 @@ namespace PdvPadaria
                     .ToList();
 
                 DashTopProductsList.ItemsSource = topProducts;
-
-                // Lucro bruto local: faturamento - custo (PriceCost × Quantity por item)
-                if (_escopo.Sessao.EhDono)
-                {
-                    long totalCost = 0;
-                    foreach (var item in todayItems)
-                    {
-                        if (productMap.TryGetValue(item.ProductId, out var p))
-                            totalCost += (long)(p.PriceCost * item.Quantity);
-                    }
-                    long profit = totalBilling - totalCost;
-                    DashProfitText.Text = $"R$ {profit / 100.0:F2}";
-                }
             }
             catch (Exception ex)
             {
